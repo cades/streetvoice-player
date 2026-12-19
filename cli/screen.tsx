@@ -171,7 +171,7 @@ export const PlayerScreen = ({ app, cells, commands, isSidePane }: Props) => {
 
   return (
     <Box width={terminal.columns} height={terminal.rows} paddingLeft={left} backgroundColor={palette.background}>
-      <Box flexDirection="column" width={columns}>
+      <Box flexDirection="column" width={columns} overflow="hidden">
         {look.top(frame)}
         {look.tabs(frame)}
         {tab === 'chart' && <ChartStyles chosen={style} palette={palette} />}
