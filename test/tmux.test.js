@@ -38,6 +38,17 @@ test('one key shows, hides and brings the same pane to another window', { skip: 
   assert.ok(panes().some(pane => pane.startsWith('streetvoice %1')))
 })
 
+test('hiding the last pane leaves a shell, so that the session goes on', { skip: !hasTmux }, t => {
+  const { tmux, toggleFrom, panes, run } = startTmux(t)
+  toggleFrom('%0')
+  tmux('kill-pane', '-t', '%0')
+  run('hide')
+  const sessions = panes().map(pane => pane.split(' ')[0])
+  assert.deepEqual(sessions, ['streetvoice', 'work'])
+  run('hide')
+  assert.equal(panes().length, 2)
+})
+
 test('a player that has gone is started again', { skip: !hasTmux }, t => {
   const { tmux, toggleFrom, panes } = startTmux(t)
   toggleFrom('%0')

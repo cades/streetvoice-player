@@ -38,6 +38,11 @@ show_in() {
 
 hide() {
   local pane=$1 placeholder=
+  [ "$(tmux display-message -p -t "$pane" '#{session_name}')" != "$HIDDEN_SESSION" ] || return 0
+  # tmux ends a session with its last pane, which would throw the person out.
+  if [ "$(tmux display-message -p -t "$pane" '#{session_windows} #{window_panes}')" = '1 1' ]; then
+    tmux split-window -d -t "$pane"
+  fi
   if ! tmux has-session -t "=$HIDDEN_SESSION" 2>/dev/null; then
     placeholder=$(tmux new-session -d -s "$HIDDEN_SESSION" -P -F '#{window_id}' cat)
   fi
