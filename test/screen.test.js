@@ -12,6 +12,7 @@ const { render } = await import('ink')
 const { createElement } = await import('react')
 // Node.js does not read .tsx files, so these come from the build.
 const { PlayerScreen } = await import('../dist/cli/screen.js')
+const { repaint } = await import('../dist/cli/animated.js')
 
 const song = id => ({ id, title: `歌${id}`, artist: '樂團', seconds: 200 })
 const songs = Array.from({ length: 30 }, (_, index) => song(index + 1))
@@ -24,7 +25,7 @@ const playlistsPage = {
 
 const COMMANDS = ['openTabAt', 'skip', 'togglePause', 'seek', 'toggleLike', 'changeRepeat', 'changeStyle', 'changeTheme', 'search', 'goBack', 'leave', 'quit']
 
-const open = async (t, { tab = 'chart', page = songsPage, theme = 'synthwave', status = 'idle', draft = null, isVisible = true, columns = 56, rows = 40, isSidePane = false } = {}) => {
+const open = async (t, { tab = 'chart', page = songsPage, theme = 'synthwave', status = 'idle', draft = null, isVisible = true, columns = 56, rows = 40, isSidePane = false, onRender } = {}) => {
   const frames = []
   const stdout = Object.assign(new EventEmitter(), { columns, rows, isTTY: true, write: text => frames.push(text) })
   const stdin = Object.assign(new EventEmitter(), {
@@ -53,7 +54,7 @@ const open = async (t, { tab = 'chart', page = songsPage, theme = 'synthwave', s
   }
   await cells.screen.update(now => ({ ...now, tab, page }))
   if (status !== 'idle') await cells.player.update(now => ({ ...now, queue: songs, index: 0, status, elapsed: 42, length: 200 }))
-  screen = render(draw(), { stdout, stdin, debug: true, exitOnCtrlC: false, patchConsole: false })
+  screen = render(draw(), { stdout, stdin, debug: true, exitOnCtrlC: false, patchConsole: false, onRender })
   t.after(() => screen.unmount())
   await wait(50)
 
@@ -154,9 +155,9 @@ const framesDrawnIn = async ({ frames }, milliseconds) => {
 }
 
 test('the art moves while a song plays, and rests when paused or out of sight', async t => {
-  assert.ok((await framesDrawnIn(await open(t, { status: 'playing' }), 400)) >= 3)
-  assert.equal(await framesDrawnIn(await open(t, { status: 'paused' }), 400), 0)
-  assert.equal(await framesDrawnIn(await open(t, { status: 'playing', isVisible: false }), 400), 0)
+  assert.ok((await framesDrawnIn(await open(t, { status: 'playing', onRender: repaint }), 400)) >= 3)
+  assert.equal(await framesDrawnIn(await open(t, { status: 'paused', onRender: repaint }), 400), 0)
+  assert.equal(await framesDrawnIn(await open(t, { status: 'playing', isVisible: false, onRender: repaint }), 400), 0)
 })
 
 test('q says what it does: hide a side pane, leave a terminal', async t => {

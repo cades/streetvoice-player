@@ -6,6 +6,7 @@ import { SEEK_SECONDS, TABS } from '../core/labels.ts'
 import { messageOf } from '../core/player.ts'
 import { NOBODY_PLAYING } from '../core/shared-player.ts'
 import { nextTheme } from '../core/themes/choice.ts'
+import { repaint } from './animated.tsx'
 import type { Commands } from './keys.ts'
 import type { Abilities } from './node-host.ts'
 import { PlayerScreen } from './screen.tsx'
@@ -16,6 +17,7 @@ import { tmux } from './tmux.ts'
 
 const NOTICE_MS = 4000
 const LOOK_FOR_PANE_EVERY_MS = 2000
+const SIZE_SETTLED_MS = 100
 
 const createChanges = () => {
   const listeners = new Set<() => void>()
@@ -107,7 +109,17 @@ export const startUi = (abilities: Abilities, keyword: string) => {
     return <PlayerScreen app={app} cells={cells} commands={commands} isSidePane={tmux !== null && tmux.hide !== null} />
   }
 
-  const screen = render(<Player />, { alternateScreen: true, incrementalRendering: true, exitOnCtrlC: false })
+  const screen = render(<Player />, { alternateScreen: true, incrementalRendering: true, exitOnCtrlC: false, onRender: repaint })
+
+  // Sizes that change faster than Ink draws leave its lines on the wrong rows, and it never corrects them.
+  let settling: NodeJS.Timeout | undefined
+  process.stdout.on('resize', () => {
+    clearTimeout(settling)
+    settling = setTimeout(() => {
+      screen.clear()
+      screen.rerender(<Player />)
+    }, SIZE_SETTLED_MS)
+  })
 
   process.once('SIGHUP', quit)
   process.once('exit', () => tmux?.forgetSong())
