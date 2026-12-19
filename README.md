@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/cades/streetvoice-player/master/docs/demo.svg" alt="示範：選榜單、播放、換曲風、搜尋茄子蛋、打開官方歌單" width="774">
+  <img src="https://raw.githubusercontent.com/cades/streetvoice-player/master/docs/demo.svg" alt="示範：播放器開在 tmux 右側的 pane，先是合成器浪潮主題，再換成黑膠唱片行" width="100%">
 </p>
 
 ## 可以做什麼
