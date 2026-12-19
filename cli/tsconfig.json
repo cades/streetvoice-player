@@ -1,9 +1,19 @@
 {
   "compilerOptions": {
     "target": "es2022",
-    "lib": ["es2022"],
-    "types": ["node"],
+    "lib": [
+      "es2022"
+    ],
+    "types": [
+      "node"
+    ],
     "module": "nodenext",
+    "jsx": "react-jsx",
+    "paths": {
+      "claude-code": [
+        "./claude-code.ts"
+      ]
+    },
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "erasableSyntaxOnly": true,
@@ -14,5 +24,8 @@
     "rootDir": "..",
     "outDir": "../dist"
   },
-  "include": [".", "../login"]
+  "include": [
+    ".",
+    "../login"
+  ]
 }

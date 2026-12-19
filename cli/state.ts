@@ -1,9 +1,10 @@
 import { FIRST_SCREEN } from '../core/app.ts'
 import type { SharedCell } from '../core/host.ts'
 import { IDLE } from '../core/player.ts'
+import { DEFAULT_THEME } from '../core/themes/choice.ts'
 import type { Heart, Player, Repeat, Screen, ThemeId } from '../core/types.ts'
 
-type LocalCell<T> = SharedCell<T> & { now: () => T }
+export type LocalCell<T> = SharedCell<T> & { now: () => T }
 
 export const createCell = <T>(initial: T, onChange: () => void): LocalCell<T> => {
   let value = initial
@@ -18,12 +19,19 @@ export const createCell = <T>(initial: T, onChange: () => void): LocalCell<T> =>
   }
 }
 
-export const createState = (onChange: () => void) => ({
+export const createState = (onChange: () => void, theme: ThemeId = DEFAULT_THEME) => ({
   screen: createCell<Screen>(FIRST_SCREEN, onChange),
   player: createCell<Player>(IDLE, onChange),
   repeat: createCell<Repeat>('off', onChange),
   heart: createCell<Heart | null>(null, onChange),
-  theme: createCell<ThemeId>('synthwave', onChange),
+  theme: createCell<ThemeId>(theme, onChange),
 })
 
-export type State = ReturnType<typeof createState>
+export type Cells = ReturnType<typeof createState> & {
+  /** A message for the person, gone after a moment. */
+  notice: LocalCell<string>
+  /** What has been typed into the search box, or null when nobody is typing. */
+  draft: LocalCell<string | null>
+  /** Whether anybody can see the player; the animations rest when not. */
+  isVisible: LocalCell<boolean>
+}

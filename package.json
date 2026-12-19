@@ -27,22 +27,23 @@
     "dist"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "scripts": {
-    "start": "node cli/index.ts",
+    "start": "npm run --silent build && node dist/cli/index.js",
     "build": "rm -rf dist && tsc -p cli",
     "typecheck": "tsc -p cli --noEmit",
-    "test": "node --test 'test/*.test.js'",
+    "test": "npm run --silent build && node --test 'test/*.test.js'",
     "test:mod": "claude plugin test .",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "blessed": "^0.1.81"
+    "ink": "^8.0.0",
+    "react": "^19.3.1"
   },
   "devDependencies": {
-    "@types/blessed": "^0.1.27",
     "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "typescript": "^7.0.2"
   }
 }

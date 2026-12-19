@@ -20,7 +20,7 @@ export function animate<S extends object>(
   surface: ClientSurface<Clocked<S>>,
   animation: Animation<S>,
 ): RenderElement {
-  const draw: Draw<S> = (state, isMoving) => animation.draw(state, isMoving, props.seed)
+  const draw: Draw<S> = (state, isMoving) => animation.draw(state, { isMoving, seed: props.seed })
   const isMoving = props.isPlaying && surface.isWindowFocused && !surface.isMotionReduced
   const stateOf = () => surface.state ?? { ...animation.first, t: 0 }
   draws.set(surface, draw)

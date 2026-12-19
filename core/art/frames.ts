@@ -62,9 +62,9 @@ export const cellsOf = (pixels: Pixels): Run[][] => {
 
 const HORIZON = 8
 const SUN_RADIUS = 6.4
+const LANES_PER_COLUMN = 9 / SUNSET_SIZE.columns
 
-export const sunsetFrame = (travel: number): Pixels => {
-  const { columns } = SUNSET_SIZE
+export const sunsetFrame = (travel: number, columns: number = SUNSET_SIZE.columns): Pixels => {
   const rows = SUNSET_SIZE.rows * 2
   const middle = columns / 2
   const pixels = canvas(columns, rows, (_, y) => {
@@ -84,12 +84,13 @@ export const sunsetFrame = (travel: number): Pixels => {
   }
 
   for (let x = 0; x < columns; x++) {
-    if (x >= 15 && x <= 40) continue
+    if (x >= middle - 13 && x <= middle + 12) continue
     const height = Math.round(1.6 + 1.3 * Math.sin(x * 0.7) + 0.8 * Math.sin(x * 1.9))
     for (let y = HORIZON - 1; y > HORIZON - 1 - height; y--) put(pixels, x, y, MOUNTAIN)
   }
 
-  for (let lane = -9; lane <= 9; lane++) {
+  const lanes = Math.ceil(columns * LANES_PER_COLUMN)
+  for (let lane = -lanes; lane <= lanes; lane++) {
     for (let y = HORIZON + 1; y < rows; y++) {
       put(pixels, Math.round(middle + lane * 5 * ((y - HORIZON) / 2.2)), y, mix(GROUND, CYAN, 0.55))
     }
@@ -110,11 +111,11 @@ const TITLE = 'STREETVOICE'
 const PALE_CYAN = '#d1f7ff'
 
 /** The sunset as cells, its first row spelling the title in spaced-out letters. */
-export const sunsetCells = (travel: number): Run[][] => {
-  const pixels = sunsetFrame(travel)
+export const sunsetCells = (travel: number, columns: number = SUNSET_SIZE.columns): Run[][] => {
+  const pixels = sunsetFrame(travel, columns)
   const top = pixels[0] ?? []
   const bottom = pixels[1] ?? []
-  const start = Math.floor((SUNSET_SIZE.columns - (TITLE.length * 2 - 1)) / 2)
+  const start = Math.floor((columns - (TITLE.length * 2 - 1)) / 2)
   const titled = halfBlocks(top, bottom).map((cell, x) => {
     const index = (x - start) / 2
     const letter = Number.isInteger(index) ? TITLE[index] : undefined
@@ -128,7 +129,7 @@ export const sunsetCells = (travel: number): Run[][] => {
   return [merged(titled), ...cellsOf(pixels.slice(2))]
 }
 
-const BARS = 28
+const COLUMNS_PER_BAR = 2
 const PEAK_FALL_PER_FRAME = 0.4
 
 /** How high bar `index` jumps at `time` seconds, 0 to 1. */
@@ -145,17 +146,18 @@ export const spectrumFrame = (
   phase: number,
   isPlaying: boolean,
   peaks: readonly number[],
+  columns: number = SPECTRUM_SIZE.columns,
 ): { pixels: Pixels; peaks: number[] } => {
-  const { columns } = SPECTRUM_SIZE
+  const bars = Math.floor(columns / COLUMNS_PER_BAR)
   const rows = SPECTRUM_SIZE.rows * 2
   const floor = rows - 1
   const pixels = canvas(columns, rows, () => NIGHT)
 
-  const nextPeaks = Array.from({ length: BARS }, (_, index) => {
-    const x = index * 2
+  const nextPeaks = Array.from({ length: bars }, (_, index) => {
+    const x = index * COLUMNS_PER_BAR
     const height = isPlaying ? Math.round(beat(index, phase * 1.3) * rows) : 0
     const peak = isPlaying ? Math.max(height, (peaks[index] ?? 0) - PEAK_FALL_PER_FRAME) : 0
-    const color = ramp([CYAN, PURPLE, PINK, YELLOW], index / (BARS - 1))
+    const color = ramp([CYAN, PURPLE, PINK, YELLOW], index / (bars - 1))
     for (let y = floor; y > floor - height; y--) put(pixels, x, y, mix(color, WHITE, (floor - y) / 14))
     const peakY = floor - Math.round(peak)
     if (isPlaying && peakY >= 0 && peakY <= floor - height) put(pixels, x, peakY, WHITE)
