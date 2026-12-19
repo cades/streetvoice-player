@@ -1,4 +1,4 @@
-import type { ThemeId } from '../../core/types.ts'
+import type { ThemeId } from '../types.ts'
 
 export const THEME_IDS: readonly ThemeId[] = ['synthwave', 'record-shop']
 

@@ -3,16 +3,17 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { createApp, FIRST_SCREEN } from '../core/app.ts'
 import type { App } from '../core/app.ts'
-import { heartText, isLikedSong, REPEAT_LABEL, SIGNING_IN_TEXT, TABS } from '../core/labels.ts'
+import { SPECTRUM_SIZE, SUNSET_SIZE, VINYL_SIZE } from '../core/art/frames.ts'
+import { isLikedSong, REPEAT_LABEL, SIGNING_IN_TEXT } from '../core/labels.ts'
 import { currentSong, IDLE } from '../core/player.ts'
 import { CHART_STYLES } from '../core/streetvoice.ts'
+import { DEFAULT_THEME, nextTheme, THEME_NAME } from '../core/themes/choice.ts'
+import type { Frame } from '../core/themes/contract.ts'
+import { controlsFor, tabsFor } from '../core/themes/frame.ts'
+import { THEMES } from '../core/themes/index.ts'
 import type { Heart, Repeat, ThemeId } from '../core/types.ts'
 import { createHost } from './host.ts'
-import { SPECTRUM_SIZE, SUNSET_SIZE, VINYL_SIZE } from './art/frames.ts'
 import { KEYWORD_KEY, listKeysOf, playlistKey, shortcutFor, songKey } from './shortcuts.ts'
-import { DEFAULT_THEME, nextTheme, THEME_NAME } from './themes/choice.ts'
-import type { Frame } from './themes/contract.ts'
-import { THEMES } from './themes/index.ts'
 
 const PANE = 'streetvoice'
 const SCROLLBAR_COLUMNS = 3
@@ -128,7 +129,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
     if (app === null) return next(e)
-    const { music, changeRepeat, openChart, openLikes, openPlaylist, openTab, search, signIn, toggleLike } = app
+    const { music, openChart, openLikes, openPlaylist, openTab, search, signIn } = app
     const elements = $.ui.resolve(e)
     const { Box, Button, Input, Text } = elements
     const { tab, style, keyword, page } = await read($, screen)
@@ -139,7 +140,6 @@ export const register: Register = on => {
     const themeId = await read($, theme)
     const look = THEMES[themeId]
     const { palette } = look
-    const isBusy = now.status === 'playing' || now.status === 'loading'
 
     // VS Code and the phone have no Client, and a short pane keeps its rows for the list.
     const Client = 'Client' in elements ? elements.Client : null
@@ -187,45 +187,8 @@ export const register: Register = on => {
       listColumns: e.props.bodyColumns - SCROLLBAR_COLUMNS - CARD_BAR_COLUMNS,
       art,
       nowPlaying: { song, isLiked, status: now.status, reason: now.reason, elapsed: now.elapsed, length: now.length },
-      controls: [
-        { key: 'previous', hotkey: 'j', label: '上一首', isMain: false, isDim: false, onPress: () => void music.skip(-1) },
-        {
-          key: 'toggle',
-          hotkey: 'k',
-          label: isBusy ? '暫停' : '播放',
-          isMain: true,
-          isDim: false,
-          onPress: () => void music.togglePause(),
-        },
-        { key: 'next', hotkey: 'l', label: '下一首', isMain: false, isDim: false, onPress: () => void music.skip(1) },
-        ...(song === undefined
-          ? []
-          : [
-              {
-                key: 'heart',
-                hotkey: 'h',
-                label: heartText(isLiked),
-                isMain: false,
-                isDim: false,
-                onPress: () => void toggleLike(),
-              } as const,
-            ]),
-        {
-          key: 'repeat',
-          hotkey: 'r',
-          label: REPEAT_LABEL[repeating],
-          isMain: false,
-          isDim: repeating === 'off',
-          onPress: () => void changeRepeat(),
-        },
-      ],
-      tabs: TABS.map(({ id, label }, index) => ({
-        id,
-        label,
-        hotkey: String(index + 1),
-        isCurrent: id === tab,
-        onPress: () => void openTab(id),
-      })),
+      controls: controlsFor(app, { song, status: now.status, isLiked, repeat: repeating }),
+      tabs: tabsFor(app, tab),
       help: `${HELP}  t 主題：${THEME_NAME[themeId]}`,
     }
 

@@ -1,5 +1,5 @@
-import { fit, fitPair, widthOf } from '../../core/fit.ts'
-import { clock, STATUS_LABEL } from '../../core/labels.ts'
+import { fit, fitPair, widthOf } from '../fit.ts'
+import { clock, STATUS_LABEL } from '../labels.ts'
 import { ramp } from '../art/color.ts'
 import { SUNSET_SIZE } from '../art/frames.ts'
 import type { Frame, Palette, Theme } from './contract.ts'
@@ -150,6 +150,7 @@ export const synthwave: Theme = {
   palette,
   rowsWithArt: 16,
   columnsWithArt: SUNSET_SIZE.columns,
+  entryRows: 1,
   top: ({ art }) => art.sunset,
   tabs,
   heading,

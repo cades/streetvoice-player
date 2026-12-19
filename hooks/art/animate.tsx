@@ -1,15 +1,11 @@
 import type { ClientSurface, RenderElement } from 'claude-code'
 
-import type { Run } from './frames.ts'
+import { FRAME_MS } from '../../core/art/animations.ts'
+import type { Animation, Clocked } from '../../core/art/animations.ts'
 
 export type ArtProps = { isPlaying: boolean; seed: number }
 
-export const FRAME_MS = 66
-export const FRAME_SECONDS = FRAME_MS / 1000
-
-type Clocked<S> = S & { t: number }
-
-type Draw<S> = (state: Clocked<S>, isMoving: boolean) => { cells: Run[][]; next: S }
+type Draw<S extends object> = (state: Clocked<S>, isMoving: boolean) => ReturnType<Animation<S>['draw']>
 
 // Per instance: the draw that saw the newest props, and how to stop its timer.
 const draws = new WeakMap<object, unknown>()
@@ -22,11 +18,11 @@ const timers = new WeakMap<object, () => void>()
 export function animate<S extends object>(
   props: ArtProps,
   surface: ClientSurface<Clocked<S>>,
-  first: S,
-  draw: Draw<S>,
+  animation: Animation<S>,
 ): RenderElement {
+  const draw: Draw<S> = (state, isMoving) => animation.draw(state, isMoving, props.seed)
   const isMoving = props.isPlaying && surface.isWindowFocused && !surface.isMotionReduced
-  const stateOf = () => surface.state ?? { ...first, t: 0 }
+  const stateOf = () => surface.state ?? { ...animation.first, t: 0 }
   draws.set(surface, draw)
 
   const stop = timers.get(surface)

@@ -1,6 +1,6 @@
-import { fit, fitPair, widthOf } from '../../core/fit.ts'
-import { clock } from '../../core/labels.ts'
-import type { Player } from '../../core/types.ts'
+import { fit, fitPair, widthOf } from '../fit.ts'
+import { clock } from '../labels.ts'
+import type { Player } from '../types.ts'
 import { cellsOf, COVER_SIZE, coverPattern, VINYL_SIZE } from '../art/frames.ts'
 import type { Control, Frame, NowPlaying, Palette, Theme, Ui } from './contract.ts'
 import { card, line, spread } from './line.tsx'
@@ -184,6 +184,7 @@ export const recordShop: Theme = {
   palette,
   rowsWithArt: 13,
   columnsWithArt: VINYL_SIZE.columns + VINYL_GAP + TRANSPORT_CHIPS_COLUMNS,
+  entryRows: COVER_SIZE.rows,
   top,
   tabs,
   heading,
