@@ -108,9 +108,9 @@ const PageTitle = ({ page, frame, palette }: { page: Page; frame: Frame; palette
   )
 }
 
-type Props = { app: App; cells: Cells; commands: Commands; isSidePane: boolean }
+type Props = { app: App; cells: Cells; commands: Commands }
 
-export const PlayerScreen = ({ app, cells, commands, isSidePane }: Props) => {
+export const PlayerScreen = ({ app, cells, commands }: Props) => {
   const terminal = useWindowSize()
   const columns = Math.min(terminal.columns, MAX_COLUMNS)
   const left = Math.floor((terminal.columns - columns) / 2)
@@ -166,7 +166,7 @@ export const PlayerScreen = ({ app, cells, commands, isSidePane }: Props) => {
       repeat: cells.repeat.now(),
     }),
     tabs: tabsFor(app, tab),
-    help: `←→ 快轉  / 搜尋  Tab 曲風  q ${isSidePane ? '收起' : '離開'}  t 主題：${THEME_NAME[themeId]}`,
+    help: `←→ 快轉  / 搜尋  Tab 曲風  q 關閉  t 主題：${THEME_NAME[themeId]}`,
   }
 
   return (

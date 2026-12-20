@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { statusText } from '../cli/tmux.ts'
+import { statusText } from '../server/status-lines.ts'
 
 const PLUGIN = fileURLToPath(new URL('../streetvoice.tmux', import.meta.url))
 const PANE_SCRIPT = fileURLToPath(new URL('../tmux/pane.sh', import.meta.url))
@@ -24,29 +27,34 @@ const startTmux = (t, { columns = 150 } = {}) => {
   }
 }
 
-test('one key shows, hides and brings the same pane to another window', { skip: !hasTmux }, t => {
-  const { tmux, toggleFrom, panes, run } = startTmux(t)
+test('one key opens the player, brings it to another window, and closes it', { skip: !hasTmux }, t => {
+  const { tmux, toggleFrom, panes } = startTmux(t)
   toggleFrom('%0')
   assert.deepEqual(panes(), ['work %0 93', 'work %1 56'])
-  toggleFrom('%1')
-  assert.deepEqual(panes().map(pane => pane.split(' ').slice(0, 2).join(' ')), ['streetvoice %1', 'work %0'])
 
   const other = tmux('new-window', '-t', 'work:', '-P', '-F', '#{pane_id}', 'cat')
   toggleFrom(other)
   assert.deepEqual(panes(), ['work %0 150', `work ${other} 93`, 'work %1 56'])
-  run('hide')
-  assert.ok(panes().some(pane => pane.startsWith('streetvoice %1')))
+  toggleFrom('%1')
+  assert.deepEqual(panes(), ['work %0 150', `work ${other} 150`])
 })
 
-test('hiding the last pane leaves a shell, so that the session goes on', { skip: !hasTmux }, t => {
-  const { tmux, toggleFrom, panes, run } = startTmux(t)
+test('closing the last pane leaves a shell, so that the session goes on', { skip: !hasTmux }, t => {
+  const { tmux, toggleFrom, panes } = startTmux(t)
   toggleFrom('%0')
   tmux('kill-pane', '-t', '%0')
-  run('hide')
-  const sessions = panes().map(pane => pane.split(' ')[0])
-  assert.deepEqual(sessions, ['streetvoice', 'work'])
-  run('hide')
-  assert.equal(panes().length, 2)
+  toggleFrom('%1')
+  assert.deepEqual(panes(), ['work %2 150'])
+})
+
+test('the other keys work without a pane', { skip: !hasTmux }, t => {
+  const { tmux, run } = startTmux(t)
+  const folder = mkdtempSync(join(tmpdir(), 'streetvoice-'))
+  t.after(() => rmSync(folder, { recursive: true }))
+  tmux('set-option', '-g', '@streetvoice-command', `sh -c 'echo $1 >> ${folder}/asked' player`)
+  run('pause')
+  run('next')
+  assert.equal(readFileSync(join(folder, 'asked'), 'utf8'), 'pause\nnext\n')
 })
 
 test('a player that has gone is started again', { skip: !hasTmux }, t => {

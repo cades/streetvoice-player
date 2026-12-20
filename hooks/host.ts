@@ -3,13 +3,11 @@ import type { EngineInterface } from 'claude-code'
 
 import { FIRST_SCREEN } from '../core/app.ts'
 import type { Host } from '../core/host.ts'
-import { IDLE } from '../core/player.ts'
-import { NOBODY_PLAYING } from '../core/shared-player.ts'
-import type { Shared } from '../core/shared-player.ts'
+import { IDLE, messageOf } from '../core/player.ts'
 import { DEFAULT_THEME } from '../core/themes/choice.ts'
 import type { Heart, Repeat, ThemeId } from '../core/types.ts'
 
-const SHARED_KEY = 'shared-1'
+const NEEDS_NODE = '放歌需要 Node.js 22.18 以上，請先安裝或更新：https://nodejs.org'
 
 // The engine follows an atom only within the file that makes it, so register.tsx makes these as well.
 const screen = atom({ plugin: 'streetvoice', key: 'screen' } as const, FIRST_SCREEN, { shape: 'screen-1' })
@@ -18,8 +16,16 @@ const repeat = atom({ plugin: 'streetvoice', key: 'repeat' } as const, 'off' as 
 const heart = atom({ plugin: 'streetvoice', key: 'heart' } as const, null as Heart | null, { shape: 'heart-1' })
 const theme = atom({ plugin: 'streetvoice', key: 'theme' } as const, DEFAULT_THEME as ThemeId, { shape: 'theme-1' })
 
-// State saved by an earlier version lacks the fields added since.
-const withDefaults = (stored: unknown): Shared => ({ ...NOBODY_PLAYING, ...(stored as Partial<Shared> | undefined) })
+/** Starts the player server when there is none, and resolves to the command that talks with it. */
+async function startServer($: EngineInterface): Promise<string[]> {
+  const { exitCode, stdout, stderr } = await $.process.run(['node', `${$.plugin.root}/server/start.ts`]).catch(error => {
+    $.ui.log(messageOf(error), { to: 'debug' })
+    throw new Error(NEEDS_NODE)
+  })
+  if (exitCode === 0) return JSON.parse(stdout)
+  // Versions that cannot run TypeScript say so with this code.
+  throw new Error(stderr.includes('ERR_UNKNOWN_FILE_EXTENSION') ? NEEDS_NODE : stderr.trim())
+}
 
 export function createHost($: EngineInterface, onPageLoaded: Host['onPageLoaded']): Host {
   return {
@@ -31,26 +37,12 @@ export function createHost($: EngineInterface, onPageLoaded: Host['onPageLoaded'
       theme: { read: () => read($, theme), update: change => update($, theme, change) },
     },
 
-    shared: {
-      read: async () => withDefaults(await $.store.get(SHARED_KEY)),
-      update: async change => {
-        while (true) {
-          const { value, version } = await $.store.get(SHARED_KEY, { isVersioned: true })
-          const before = withDefaults(value)
-          const after = change(before)
-          if (after === before) return before
-          const { isSet } = await $.store.set(SHARED_KEY, after, { ifVersion: version })
-          if (isSet) return after
-        }
-      },
-    },
-
     fetch: (url, request) => $.http.fetch(url, { ...request, redirect: 'manual' }),
 
     run: argv => $.process.run(argv),
 
-    open: async argv => {
-      const { token } = await $.process.open({ argv })
+    openLine: async () => {
+      const { token } = await $.process.open({ argv: await startServer($) })
       const output = async function* () {
         while (true) {
           const piece = await $.process.read({ token })

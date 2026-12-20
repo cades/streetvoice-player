@@ -1,6 +1,6 @@
-import type { Host, RunningProgram } from './host.ts'
-import { nowPlayingText } from './labels.ts'
-import type { Player, Song } from './types.ts'
+import type { LocalCell } from './cell.ts'
+import type { Line, PlayingHost } from './host.ts'
+import type { Player, Repeat, Song } from './types.ts'
 import {
   createReportReader,
   playCommand,
@@ -26,18 +26,24 @@ export const currentSong = ({ queue, index }: Player) => queue[index]
 
 export const isOver = ({ status }: Player) => status === 'idle' || status === 'ended' || status === 'failed'
 
+export const isRunning = ({ status }: Player) => status === 'playing' || status === 'loading'
+
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 type Dependencies = {
+  player: LocalCell<Player>
+  repeat: LocalCell<Repeat>
   streamUrl: (songId: number) => Promise<string>
   onSongChange: () => void
-  onSessionClosing: () => void
+  toast: (text: string) => void
 }
 
-export const createPlayer = (host: Host, { streamUrl, onSongChange, onSessionClosing }: Dependencies) => {
-  const { player, repeat } = host.state
-  let vlc: Promise<RunningProgram> | null = null
-  let running: RunningProgram | null = null
+export const createPlayer = (
+  host: Pick<PlayingHost, 'open' | 'every' | 'log'>,
+  { player, repeat, streamUrl, onSongChange, toast }: Dependencies,
+) => {
+  let vlc: Promise<Line> | null = null
+  let running: Line | null = null
   let reporting: { cancel: () => void } | null = null
   let latestRequest = 0
   let currentUrl: string | null = null
@@ -56,7 +62,6 @@ export const createPlayer = (host: Host, { streamUrl, onSongChange, onSessionClo
   const halt = async (status: 'ended' | 'failed', reason = '') => {
     currentUrl = null
     failuresInARow = 0
-    host.showNowPlaying(undefined)
     await change({ status, reason, elapsed: 0 })
   }
 
@@ -67,21 +72,14 @@ export const createPlayer = (host: Host, { streamUrl, onSongChange, onSessionClo
     vlc = null
   }
 
-  const listen = async (program: RunningProgram) => {
+  const listen = async (program: Line) => {
     const readReports = createReportReader()
-    const hear = async () => {
-      for await (const text of program.output) {
-        for (const report of readReports(text)) await onReport(report).catch(logToDebug)
-      }
+    for await (const text of program.output) {
+      for (const report of readReports(text)) await onReport(report).catch(logToDebug)
     }
-    const isSessionClosing = await hear().then(
-      () => false,
-      () => true,
-    )
     if (running !== program) return
     forgetVlc()
-    if (isSessionClosing) onSessionClosing()
-    else if (currentUrl !== null) await halt('failed', 'VLC 被關掉了')
+    if (currentUrl !== null) await halt('failed', 'VLC 被關掉了')
   }
 
   const launchVlc = async () => {
@@ -107,8 +105,7 @@ export const createPlayer = (host: Host, { streamUrl, onSongChange, onSessionClo
   }
 
   const requestReport = async () => {
-    const { status } = await player.read()
-    if (currentUrl !== null && (status === 'loading' || status === 'playing')) await tellVlc(REPORT_REQUEST)
+    if (currentUrl !== null && isRunning(player.now())) await tellVlc(REPORT_REQUEST)
   }
 
   const onReport = async ({ state, url, length, elapsed }: VlcReport) => {
@@ -128,7 +125,7 @@ export const createPlayer = (host: Host, { streamUrl, onSongChange, onSessionClo
     }
     if (url !== currentUrl || !(await hasSeekLanded(elapsed))) return
 
-    const before = await player.read()
+    const before = player.now()
     const status = state === 'paused' ? 'paused' : 'playing'
     if (before.status !== status || before.elapsed !== elapsed || before.length !== length) {
       await change({ status, elapsed, length })
@@ -136,13 +133,13 @@ export const createPlayer = (host: Host, { streamUrl, onSongChange, onSessionClo
   }
 
   const skipUnplayable = async (reason: string) => {
-    const now = await player.read()
+    const now = player.now()
     failuresInARow += 1
     if (failuresInARow >= MAX_FAILURES_IN_A_ROW) {
       await halt('failed', `連續 ${MAX_FAILURES_IN_A_ROW} 首播不了（${reason}）`)
       return
     }
-    host.toast(`跳過「${currentSong(now)?.title}」：${reason}`)
+    toast(`跳過「${currentSong(now)?.title}」：${reason}`)
     await move(direction)
   }
 
@@ -161,7 +158,6 @@ export const createPlayer = (host: Host, { streamUrl, onSongChange, onSessionClo
     }
 
     await player.update(() => ({ queue, index, status: 'loading', elapsed: startAt, length: song.seconds, reason: '' }))
-    host.showNowPlaying(nowPlayingText(song))
     onSongChange()
 
     let url: string
@@ -183,8 +179,8 @@ export const createPlayer = (host: Host, { streamUrl, onSongChange, onSessionClo
   }
 
   const move = async (step: 1 | -1) => {
-    const { queue, index } = await player.read()
-    const isRepeatingAll = (await repeat.read()) === 'all'
+    const { queue, index } = player.now()
+    const isRepeatingAll = repeat.now() === 'all'
     const target = index + step
     if (target < 0) await play(queue, isRepeatingAll ? queue.length - 1 : 0)
     else if (target < queue.length) await play(queue, target)
@@ -194,8 +190,8 @@ export const createPlayer = (host: Host, { streamUrl, onSongChange, onSessionClo
 
   const onSongEnd = async () => {
     direction = 1
-    const { queue, index } = await player.read()
-    if ((await repeat.read()) === 'one') await play(queue, index)
+    const { queue, index } = player.now()
+    if (repeat.now() === 'one') await play(queue, index)
     else await move(1)
   }
 
@@ -219,7 +215,7 @@ export const createPlayer = (host: Host, { streamUrl, onSongChange, onSessionClo
   const seek = async () => {
     const seconds = pendingSeek
     pendingSeek = 0
-    const { status, elapsed, length } = await player.read()
+    const { status, elapsed, length } = player.now()
     if (status !== 'playing' && status !== 'paused') return
     const target = Math.min(Math.max(elapsed + seconds, 0), length)
     if (currentUrl !== null) await sendSeek(target, false)
@@ -249,12 +245,12 @@ export const createPlayer = (host: Host, { streamUrl, onSongChange, onSessionClo
     },
 
     togglePause: async () => {
-      const { queue, index, status, elapsed } = await player.read()
+      const { queue, index, status, elapsed } = player.now()
       if (status === 'paused' && currentUrl === null) {
         await play(queue, index, elapsed)
       } else if (status === 'playing' || status === 'paused') {
-        await tellVlc(TOGGLE_PAUSE)
         await change({ status: status === 'playing' ? 'paused' : 'playing' })
+        await tellVlc(TOGGLE_PAUSE)
       } else if (status === 'ended' || status === 'failed') {
         await play(queue, index)
       }
@@ -272,5 +268,3 @@ export const createPlayer = (host: Host, { streamUrl, onSongChange, onSessionClo
     },
   }
 }
-
-export type LocalPlayer = ReturnType<typeof createPlayer>

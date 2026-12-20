@@ -5,9 +5,9 @@ import { createApp, FIRST_SCREEN } from '../core/app.ts'
 import type { App } from '../core/app.ts'
 import { SPECTRUM_SIZE, SUNSET_SIZE, VINYL_SIZE } from '../core/art/frames.ts'
 import { isLikedSong, REPEAT_LABEL, SIGNING_IN_TEXT } from '../core/labels.ts'
-import { currentSong, IDLE } from '../core/player.ts'
+import { currentSong, IDLE, messageOf } from '../core/player.ts'
 import { CHART_STYLES } from '../core/streetvoice.ts'
-import { DEFAULT_THEME, nextTheme, THEME_NAME } from '../core/themes/choice.ts'
+import { DEFAULT_THEME, THEME_NAME } from '../core/themes/choice.ts'
 import type { Frame } from '../core/themes/contract.ts'
 import { controlsFor, tabsFor } from '../core/themes/frame.ts'
 import { THEMES } from '../core/themes/index.ts'
@@ -56,12 +56,12 @@ export const register: Register = on => {
         }),
       )
       const isReloaded = (await read($, screen)).page.kind !== 'loading' || (await read($, player)).status !== 'idle'
-      if (isReloaded) await app.join()
+      if (isReloaded) void app.join().catch(error => $.ui.log(messageOf(error), { to: 'debug' }))
       await $.command.register({
         name: 'streetvoice',
         aliases: ['sv'],
         description: '打開街聲播放器',
-        argumentHint: '[pause | next | prev | like | repeat | theme | logout | 想搜尋的歌]',
+        argumentHint: '[pause | next | prev | stop | like | repeat | theme | logout | 想搜尋的歌]',
         immediate: true,
       })
     }
@@ -69,26 +69,32 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('session.end', async ($, e, next) => {
-    const isProcessGoingOn = e.reason === 'clear' || e.reason === 'resume'
-    if (!isProcessGoingOn) await app?.leave()
-    return next(e)
+  // At /clear and /resume Claude Code drops what the pane draws from, and the music goes on.
+  on('classic.SessionStart', async ($, e, next) => {
+    const result = await next(e)
+    await app?.redraw()
+    return result
   })
 
   on('command.run', { command: 'streetvoice' }, async ($, e) => {
     if (app === null) return { text: '街聲還沒準備好，等一下再試。', isTextDisplayOnly: true }
     const wanted = e.args.trim()
-    await app.join()
+    try {
+      await app.join()
+    } catch (error) {
+      return { text: messageOf(error), isTextDisplayOnly: true }
+    }
 
     if (wanted === 'pause') await app.music.togglePause()
     else if (wanted === 'next') await app.music.skip(1)
     else if (wanted === 'prev') await app.music.skip(-1)
+    else if (wanted === 'stop') await app.music.stop()
     else if (wanted === 'like') await app.toggleLike()
     else if (wanted === 'repeat') {
       await app.changeRepeat()
       return { text: `循環：${REPEAT_LABEL[await read($, repeat)]}`, isTextDisplayOnly: true }
     } else if (wanted === 'theme') {
-      await app.changeTheme(nextTheme)
+      await app.changeTheme()
       return { text: `主題：${THEME_NAME[await read($, theme)]}`, isTextDisplayOnly: true }
     } else if (wanted === 'logout') await app.signOut()
     else {
@@ -116,7 +122,7 @@ export const register: Register = on => {
       close: () => $.ui.close({ id: PANE }),
     }
     const shortcut =
-      app === null ? null : shortcutFor(e, { app, screen: now, focused, pane, changeTheme: () => app?.changeTheme(nextTheme) })
+      app === null ? null : shortcutFor(e, { app, screen: now, focused, pane, changeTheme: () => app?.changeTheme() })
     if (shortcut !== null) {
       void shortcut()
       return {}
