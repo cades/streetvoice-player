@@ -8,6 +8,7 @@
 - **原生 app**。
 - **讓大家裝**：放在 GitHub Release，不上 App Store。
 - **技術**：使用者不熟 macOS 的開發工具，沒有指定，「越輕量越好」。
+- **定位**：使用者的比喻是「有點像 Docker Desktop 的定位」：背景有一個引擎，選單列看得到它在跑，點開就能停。跟 Docker Desktop 不同的地方，正是要決定的事，見下面「還沒決定的」第 3 題。
 
 ## 由此推出的建議（還沒給使用者核准）
 
@@ -40,7 +41,10 @@
    - 讓 `streetvoice-cli` 幫忙安裝（例如 `streetvoice-cli menubar`，從 GitHub Release 下載或隨 npm 套件附上，放進 `~/Applications`）。不是透過瀏覽器下載的檔案應該沒有隔離標記，可以直接開，但要實際驗證。只適用於有裝 `streetvoice-cli` 的人。
    - Homebrew 官方的 cask 現在要求公證，自己開的 tap 能不能裝沒公證的 app，要查清楚再說。
 2. **支援到哪個 macOS 版本**：`MenuBarExtra` 要 macOS 13 以上，`NSStatusItem` 更舊的版本也能用。
-3. 確認上面「由此推出的建議」：選單裡要有哪些按鈕、沒在放歌時圖示要不要藏起來。
+3. 確認上面「由此推出的建議」，特別是跟 Docker Desktop 不一樣的兩點：
+   - **圖示什麼時候出現**：Docker 的鯨魚一直都在，引擎停了也在。這裡建議只在播放器在跑時出現，圖示出現就代表有聲音在放，比較像提醒。
+   - **誰掌管背景程式**：Docker Desktop 打開就啟動引擎、結束就停掉引擎。這裡建議選單列 app 只是另一個畫面，不啟動播放器，所以不需要 node、很輕。如果也想從選單列開始放歌，就得處理找 node 的問題。
+   - 選單裡要有哪些按鈕。
 
 順帶可以問：要不要也接上控制中心的「正在播放」和鍵盤上的播放鍵（`MPNowPlayingInfoCenter`、`MPRemoteCommandCenter`）。這是另一件事，使用者沒提，不要預設要做。
 
