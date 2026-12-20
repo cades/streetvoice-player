@@ -35,11 +35,23 @@
 
 不登入也能聽，只有「我的」和喜歡需要登入。
 
+## 一個播放器，很多畫面
+
+終端機、tmux 和 Claude Code 都只是畫面，背景是同一個播放器。想開幾個都行，歌曲、進度、循環、喜歡和主題會同步，在哪個畫面按都算數。每個畫面看的分頁和搜尋各自獨立。
+
+**關掉畫面，音樂會繼續放**，全部關掉也一樣。要停有三種方法：
+
+- 按 `k` 暫停。
+- 在終端機執行 `streetvoice-cli stop`。
+- 在 Claude Code 輸入 `/sv stop`。
+
+沒有畫面也沒在放歌時，背景的播放器一分鐘後會自己結束。下次打開會停在上次聽到的地方。
+
 ## 安裝
 
 都要先裝 [VLC](https://www.videolan.org/)，macOS 可以用 `brew install --cask vlc`。
 
-想讓播放器待在旁邊，tmux 和 Claude Code 選一個裝就好，不用兩個都裝。
+下面三種可以只裝一種，也可以都裝。
 
 ### 終端機
 
@@ -49,6 +61,8 @@
 npm install -g streetvoice-cli
 streetvoice-cli
 ```
+
+更新後執行一次 `streetvoice-cli stop`，背景的播放器才會換成新版。
 
 ### tmux
 
@@ -60,11 +74,11 @@ set -g @plugin 'cades/streetvoice-player'
 
 | 按鍵 | 做什麼 |
 | --- | --- |
-| `prefix` + `S` | 打開播放器，再按一次收起；在別的 window 按，會搬到那個 window |
+| `prefix` + `S` | 打開播放器，再按一次關掉；在別的 window 按，會搬到那個 window |
 | `prefix` + `P` | 暫停或繼續 |
 | `prefix` + `N` | 下一首 |
 
-收起來音樂照放，在播放器裡按 Ctrl+C 才是真的關掉。收起來的播放器會待在一個叫 `streetvoice` 的 session。
+關掉後音樂照放，`P` 和 `N` 不用打開播放器也能用。
 
 想改按鍵，或在狀態列顯示正在播的歌：
 
@@ -77,7 +91,7 @@ set -g status-right '#{@streetvoice-song}'
 
 ### Claude Code
 
-在 Claude Code 裡輸入：
+需要 Node.js 22.18 以上。在 Claude Code 裡輸入：
 
 ```
 /plugin install streetvoice --marketplace cades/streetvoice-player
@@ -92,19 +106,17 @@ claude plugin marketplace update streetvoice-player
 claude plugin update streetvoice@streetvoice-player
 ```
 
-同時開好幾個 Claude Code，用的是同一個播放器：在哪個視窗按都一樣，關掉正在放歌的視窗，另一個開過 `/sv` 的視窗會接著放。全部關掉再開，會停在上次聽到的地方。
-
 ## 登入
 
 在「我的」選「登入街聲」，會跳出一個全新的 Chrome 視窗，照平常的方式登入，登入好它會自己關掉。
 
 密碼不會經過這個程式。只有街聲的登入憑證會存進 macOS 鑰匙圈（項目名稱 `streetvoice-mod`），終端機和 Claude Code 共用，登入一次就好。
 
-登入目前只支援 macOS，需要 Google Chrome。在 Claude Code 登入還需要 Node.js 18 以上。
+登入目前只支援 macOS，需要 Google Chrome。
 
 ## 按鍵
 
-終端機、tmux 和 Claude Code 都一樣，不同的只有最後四列。
+終端機、tmux 和 Claude Code 都一樣，不同的只有最後幾列。
 
 | 按鍵 | 做什麼 |
 | --- | --- |
@@ -121,8 +133,8 @@ claude plugin update streetvoice@streetvoice-player
 | PageUp、PageDown、Home、End | 快速捲動 |
 | Tab、Shift+Tab | 在榜單換曲風；Claude Code 的其他頁是換按鈕 |
 | Esc | 從歌單返回，或取消搜尋；Claude Code 是回到輸入框 |
-| `q` | 終端機是離開；tmux 和 Claude Code 是收起，音樂照放 |
-| Ctrl+C | 終端機和 tmux 是離開 |
+| `q` | 關掉畫面，音樂照放 |
+| Ctrl+C | 終端機和 tmux 跟 `q` 一樣 |
 
 ## 指令
 
@@ -131,15 +143,15 @@ claude plugin update streetvoice@streetvoice-player
 | `streetvoice-cli` | `/sv` | 打開播放器 |
 | `streetvoice-cli 茄子蛋` | `/sv 茄子蛋` | 直接搜尋 |
 | `streetvoice-cli logout` | `/sv logout` | 登出，刪掉鑰匙圈裡的登入憑證 |
-| | `/sv pause`、`/sv next`、`/sv prev` | 暫停或繼續、下一首、上一首 |
+| `streetvoice-cli pause` | `/sv pause` | 暫停，或從剛才的地方繼續 |
+| `streetvoice-cli next`、`prev` | `/sv next`、`/sv prev` | 下一首、上一首 |
+| `streetvoice-cli stop` | `/sv stop` | 停掉音樂 |
 | | `/sv like`、`/sv repeat` | 喜歡或取消喜歡、切換循環 |
 | | `/sv theme` | 換到下一個主題 |
 
 ## 限制
 
 - 用的是街聲網站自己的接口，不是公開 API，街聲改版就可能失效。
-- 關掉終端機或 tmux，或關掉所有開過 `/sv` 的 Claude Code，音樂就停。
-- 終端機、tmux 和 Claude Code 的播放器不會同步，同時放會兩首一起響。
 - 一個清單最多列 500 首。
 - 只能聽，不能下載。
 
@@ -158,12 +170,22 @@ npm run typecheck
 | 資料夾 | 內容 |
 | --- | --- |
 | `core/` | 共用的部分：街聲接口、VLC、播放佇列、帳號、主題（`core/themes/`）和動畫圖案（`core/art/`） |
-| `cli/` | 終端機畫面，用 [Ink](https://github.com/vadimdemedes/ink) 畫 |
+| `server/` | 背景的播放器：socket、上次聽到哪裡、tmux 狀態列的歌名。放歌的邏輯在 `core/playing.ts` |
+| `cli/` | 終端機畫面和指令，用 [Ink](https://github.com/vadimdemedes/ink) 畫 |
 | `streetvoice.tmux`、`tmux/` | tmux plugin |
 | `hooks/`、`types/`、`.claude-plugin/` | Claude Code 面板 |
 | `login/` | 登入視窗 |
 
 `core/` 不直接用 Claude Code 或 Node.js 的功能，需要的能力由 `core/host.ts` 的 `Host` 傳入。主題也一樣，`Box`、`Text`、`Button` 由兩邊各自傳入，所以改一次主題兩邊都會變。
+
+背景的播放器把資料放在 `~/.local/state/streetvoice-cli/`，出錯的原因在裡面的 `server.log`。開發時可以另外開一個，不影響正在聽的，也不會出聲：
+
+```sh
+export STREETVOICE_HOME=/tmp/streetvoice-dev PATH="$PWD/test/silent-vlc:$PATH"
+npm start
+```
+
+改了 `server/` 或 `core/` 之後，先 `stop` 再打開才會生效。畫面和背景播放器之間的訊息（`core/protocol.ts`）如果改到新舊版看不懂彼此，要把 `PROTOCOL` 加一。
 
 改 tmux plugin 時，可以讓它開還沒發布的版本：`set -g @streetvoice-command 'node /路徑/dist/cli/index.js'`。
 
