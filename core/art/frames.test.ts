@@ -48,3 +48,9 @@ test('the sunset spells STREETVOICE across its first row and keeps every row 56 
   expect(rows[0]?.map(({ text }) => text).join('').replaceAll('▀', '')).toBe('STREETVOICE')
   expect(rows.every(runs => [...runs.map(({ text }) => text).join('')].length === 56)).toBe(true)
 })
+
+test('the sunset and the spectrum fill the width they are given', () => {
+  expect(sunsetCells(0, 80).every(runs => [...runs.map(({ text }) => text).join('')].length === 80)).toBe(true)
+  expect(spectrumFrame(1.3, true, [], 80).pixels.every(row => row.length === 80)).toBe(true)
+  expect(spectrumFrame(1.3, true, [], 80).peaks).toHaveLength(40)
+})

@@ -6,8 +6,8 @@ import type { Host } from '../core/host.ts'
 import { IDLE } from '../core/player.ts'
 import { NOBODY_PLAYING } from '../core/shared-player.ts'
 import type { Shared } from '../core/shared-player.ts'
+import { DEFAULT_THEME } from '../core/themes/choice.ts'
 import type { Heart, Repeat, ThemeId } from '../core/types.ts'
-import { DEFAULT_THEME } from './themes/choice.ts'
 
 const SHARED_KEY = 'shared-1'
 

@@ -1,6 +1,6 @@
 import type { RenderElement } from 'claude-code'
 
-import { widthOf } from '../../core/fit.ts'
+import { widthOf } from '../fit.ts'
 import { ramp } from '../art/color.ts'
 import type { Ui } from './contract.ts'
 

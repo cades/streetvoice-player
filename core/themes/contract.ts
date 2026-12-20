@@ -1,6 +1,6 @@
 import type { Elements, RenderElement } from 'claude-code'
 
-import type { Player, Song, Tab, ThemeId } from '../../core/types.ts'
+import type { Player, Song, Tab, ThemeId } from '../types.ts'
 
 export type Ui = Pick<Elements['terminal'], 'Box' | 'Text' | 'Button'>
 
@@ -77,6 +77,8 @@ export type Theme = {
   rowsWithArt: number
   /** Columns the art needs; a narrower pane draws the theme without it. */
   columnsWithArt: number
+  /** Rows that one `entry` takes. */
+  entryRows: number
   top: (frame: Frame) => RenderElement | null
   tabs: (frame: Frame) => RenderElement
   heading: (frame: Frame, title: string) => RenderElement

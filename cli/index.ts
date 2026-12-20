@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { createAccount } from '../core/account.ts'
 import { closePrograms, nodeAbilities } from './node-host.ts'
-import { startUi } from './ui.ts'
 
 const USAGE = `在終端機聽 StreetVoice 街聲
 
@@ -24,5 +23,8 @@ if (wanted === '--help' || wanted === '-h') {
   console.log('已登出街聲')
 } else {
   process.once('exit', closePrograms)
+  // React picks its slow, warning development build unless this is set before it loads.
+  process.env.NODE_ENV = 'production'
+  const { startUi } = await import('./ui.tsx')
   startUi(nodeAbilities, wanted)
 }
