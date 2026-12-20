@@ -2,8 +2,8 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { NOBODY_PLAYING } from '../core/shared-player.ts'
-import { IDLE } from '../core/player.ts'
+import type { Remembered } from '../core/host.ts'
+import { createPlaying, FIRST_TIME } from '../core/playing.ts'
 
 const PANE = {
   plugin: 'streetvoice',
@@ -33,16 +33,31 @@ const rawSong = (id: number) => ({
 const rawPlaylist = (name: string) => ({ type: 'playlist', id: 7, name, public_songs_count: 3, user: { profile: { nickname: '小明' } } })
 const pageOf = (results: unknown[]) => ({ next: null, results })
 
-type World = { stored?: Record<string, unknown>;  cookie?: string; isExpired?: boolean; unplayable?: number[]; songIds?: number[]; liked?: number[]; isLikeRefused?: boolean; playlistName?: string }
+const createPipe = () => {
+  const pending: string[] = []
+  let wakeReader = () => {}
+  return {
+    push: (text: string) => {
+      pending.push(text)
+      wakeReader()
+    },
+    output: (async function* () {
+      while (true) {
+        while (pending.length === 0) await new Promise<void>(resolve => (wakeReader = resolve))
+        yield pending.shift() ?? ''
+      }
+    })(),
+  }
+}
 
-const simulate = (on: On, { stored = {}, cookie, isExpired = false, unplayable = [], songIds = [1, 2, 3], liked = [], isLikeRefused = false, playlistName = '睡前聽' }: World) => {
+type World = { remembered?: Partial<Remembered>; noNode?: 'missing' | 'old'; cookie?: string; isExpired?: boolean; unplayable?: number[]; songIds?: number[]; liked?: number[]; isLikeRefused?: boolean; playlistName?: string }
+
+const simulate = (on: On, { remembered = {}, noNode, cookie, isExpired = false, unplayable = [], songIds = [1, 2, 3], liked = [], isLikeRefused = false, playlistName = '睡前聽' }: World) => {
   const toVlc: string[] = []
   const fetched: { url: string; method: string; cookie: string | undefined; csrf: string | undefined }[] = []
   const toasts: string[] = []
-  const vlcOutput: string[] = []
-  let wakeReader: (() => void) | null = null
+  const vlc = createPipe()
   const clock = mock.clock(on)
-  mock.store(on, stored)
   const statuses: (string | undefined)[] = []
 
   on('command.register', () => ({ value: { command: 'streetvoice' } }))
@@ -58,46 +73,70 @@ const simulate = (on: On, { stored = {}, cookie, isExpired = false, unplayable =
     toasts.push(String(e.text))
     return { value: undefined }
   })
-  on('process.run', () => ({
-    value: { exitCode: cookie === undefined ? 44 : 0, stdout: cookie ? encodeURIComponent(cookie) : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
-  }))
-  on('process.open', () => ({ value: { token: 'vlc' } }) as never)
-  on('process.send', (_, e) => {
-    toVlc.push((e as unknown as { text: string }).text)
-    return { value: undefined } as never
+  const keychain = { exitCode: cookie === undefined ? 44 : 0, stdout: cookie ? encodeURIComponent(cookie) : '' }
+  const answers = { stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
+  on('process.run', (_, e) => {
+    if (e.argv[0] !== 'node') return { value: { ...answers, ...keychain } }
+    if (noNode === 'missing') throw new Error('spawn node ENOENT')
+    if (noNode === 'old') return { value: { ...answers, exitCode: 1, stdout: '', stderr: 'TypeError [ERR_UNKNOWN_FILE_EXTENSION]' } }
+    return { value: { ...answers, exitCode: 0, stdout: '["talk"]' } }
   })
-  on('process.read', async () => {
-    while (vlcOutput.length === 0) await new Promise<void>(resolve => (wakeReader = resolve))
-    return { value: { stream: 'stdout', text: vlcOutput.shift() } } as never
-  })
-  on('http.fetch', (_, e) => {
-    fetched.push({ url: e.url, method: e.init?.method ?? 'GET', cookie: e.init?.headers?.Cookie, csrf: e.init?.headers?.['X-CSRFToken'] })
-    const reply = (status: number, body: unknown) => ({
-      value: { status, ok: status < 300, headers: {}, text: JSON.stringify(body) },
-    })
-    const songId = Number(/song\/(\d+)\/hls/.exec(e.url)?.[1])
+  type Request = { method?: string; headers?: Record<string, string>; body?: unknown }
+  const answer = (url: string, init: Request = {}) => {
+    fetched.push({ url, method: init.method ?? 'GET', cookie: init.headers?.Cookie, csrf: init.headers?.['X-CSRFToken'] })
+    const reply = (status: number, body: unknown) => ({ status, ok: status < 300, headers: {}, text: JSON.stringify(body) })
+    const songId = Number(/song\/(\d+)\/hls/.exec(url)?.[1])
     if (songId) {
       return unplayable.includes(songId)
         ? reply(404, {})
         : reply(200, { file: `https://akhls.streetvoice.com/${songId}.m3u8` })
     }
-    if (e.url.endsWith('/accounts/login/')) {
+    if (url.endsWith('/accounts/login/')) {
       const text = '<input type="hidden" name="csrfmiddlewaretoken" value="tok">'
-      return { value: { status: 200, ok: true, headers: {}, text } }
+      return { status: 200, ok: true, headers: {}, text }
     }
-    if (e.url.includes('/like_status/')) {
-      const { ids } = JSON.parse(String(e.init?.body)) as { ids: number[] }
+    if (url.includes('/like_status/')) {
+      const { ids } = JSON.parse(String(init.body)) as { ids: number[] }
       return reply(200, ids.map(id => ({ id, is_like: liked.includes(id) })))
     }
-    if (/song\/\d+\/likes/.test(e.url)) return isLikeRefused ? reply(403, {}) : reply(200, {})
-    if (e.url.includes('/user/me/') && isExpired) return reply(403, {})
-    if (e.url.includes('/subscribed_playlists/')) return reply(200, pageOf([{ id: 1, playlist: rawPlaylist(playlistName) }]))
-    if (e.url.includes('/user/me/playlists/')) return reply(200, pageOf([]))
-    if (e.url.includes('/playlist/7/songs/')) {
+    if (/song\/\d+\/likes/.test(url)) return isLikeRefused ? reply(403, {}) : reply(200, {})
+    if (url.includes('/user/me/') && isExpired) return reply(403, {})
+    if (url.includes('/subscribed_playlists/')) return reply(200, pageOf([{ id: 1, playlist: rawPlaylist(playlistName) }]))
+    if (url.includes('/user/me/playlists/')) return reply(200, pageOf([]))
+    if (url.includes('/playlist/7/songs/')) {
       return reply(200, pageOf(songIds.map(id => ({ type: 'playlist_song', id: id + 100, song: rawSong(id) }))))
     }
     return reply(404, {})
+  }
+  on('http.fetch', (_, e) => ({ value: answer(e.url, e.init as Request) }))
+
+  const playing = createPlaying(
+    {
+      fetch: async (url, request) => answer(url, request),
+      run: async () => keychain,
+      every: () => ({ cancel: () => {} }),
+      log: () => {},
+      open: async () => ({
+        output: vlc.output,
+        send: async text => {
+          toVlc.push(text)
+        },
+      }),
+      showNowPlaying: () => {},
+      followTmux: () => {},
+      remember: () => {},
+      onQuit: () => {},
+    },
+    { ...FIRST_TIME, ...remembered },
+  )
+  const line = createPipe()
+  const { hear } = playing.admit(line.push)
+  on('process.open', () => ({ value: { token: 'line' } }) as never)
+  on('process.send', (_, e) => {
+    hear((e as unknown as { text: string }).text)
+    return { value: undefined } as never
   })
+  on('process.read', async () => ({ value: { stream: 'stdout', text: (await line.output.next()).value } }) as never)
 
   return {
     toVlc,
@@ -106,8 +145,7 @@ const simulate = (on: On, { stored = {}, cookie, isExpired = false, unplayable =
     statuses,
     clock,
     vlcSays: async (text: string) => {
-      vlcOutput.push(text)
-      wakeReader?.()
+      vlc.push(text)
       await clock.settle()
     },
   }
@@ -304,38 +342,40 @@ test('repeating one replays the song until the person skips it', async ($, on) =
 })
 
 const song = (id: number) => ({ id, title: `歌${id}`, artist: '樂團', seconds: 200 })
-const playedElsewhere = {
-  'shared-1': {
-    ...NOBODY_PLAYING,
-    leader: 'another session',
-    sign: 5,
-    repeat: 'all',
-    player: { queue: [song(1), song(2)], index: 1, status: 'playing', elapsed: 65, length: 200, reason: '' },
-  },
+const pausedEarlier: Partial<Remembered> = {
+  repeat: 'all',
+  player: { queue: [song(1), song(2)], index: 1, status: 'paused', elapsed: 65, length: 200, reason: '' },
 }
 
-test('the pane shows what another session is playing, and its buttons go to that session', async ($, on) => {
-  const { clock, toVlc, statuses } = simulate(on, { cookie: 'sessionid=abc', stored: playedElsewhere })
+test('the pane shows what the shared player has, and its buttons reach that player', async ($, on) => {
+  const { clock, toVlc, statuses } = simulate(on, { cookie: 'sessionid=abc', remembered: pausedEarlier })
   const ui = await openPane($, clock)
   expect(await ui.find({ type: 'Text', text: /1:05 \/ 3:20/ })).toBeDefined()
   expect(statuses.at(-1)).toMatch(/歌2/)
   await ui.press({ key: 'toggle' })
-  await clock.advance(1200)
-  expect(toVlc).toEqual([])
+  await clock.settle()
+  expect(toVlc).toEqual(['clear\nadd https://akhls.streetvoice.com/2.m3u8 :start-time=65\n'])
   await ui.unmount()
 })
 
-test('closing the session gives up the song, and clearing the conversation does not', async ($, on) => {
+test('/sv stop ends the music', async ($, on) => {
   const { clock, toVlc } = simulate(on, { cookie: 'sessionid=abc' })
   const ui = await openPane($, clock)
   await playFirstSong(ui, clock)
-  const ending = { sessionId: 'one', resume: { id: 'one' } }
-  await $.session.end({ ...ending, reason: 'clear' } as never)
-  expect(toVlc.at(-1)).not.toBe('quit\n')
-  await $.session.end({ ...ending, reason: 'prompt_input_exit' } as never)
+  await $.command.run({ command: 'streetvoice', args: 'stop' } as never)
   expect(toVlc.at(-1)).toBe('quit\n')
   await ui.unmount()
 })
+
+for (const noNode of ['missing', 'old'] as const) {
+  test(`when Node.js is ${noNode}, /sv says what to install`, async ($, on) => {
+    on('ui.log', () => ({ value: undefined }))
+    simulate(on, { noNode })
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    const { text } = (await $.command.run({ command: 'streetvoice', args: '' } as never)) as { text?: string }
+    expect(text).toContain('Node.js 22.18')
+  })
+}
 
 test('the pane starts in synthwave and says so', async ($, on) => {
   const { clock } = simulate(on, {})
@@ -344,25 +384,17 @@ test('the pane starts in synthwave and says so', async ($, on) => {
   await ui.unmount()
 })
 
-const sharedWithTheme = (theme: string) => ({ 'shared-1': { ...NOBODY_PLAYING, theme } })
-
-test('a theme saved earlier is used', async ($, on) => {
-  const { clock } = simulate(on, { stored: sharedWithTheme('record-shop') })
+test('a theme chosen earlier is used', async ($, on) => {
+  const { clock } = simulate(on, { remembered: { theme: 'record-shop' } })
   const ui = await openPane($, clock)
   expect(await ui.find({ type: 'Text', text: /主題：黑膠唱片行/ })).toBeDefined()
   await ui.unmount()
 })
 
-test('/sv theme switches to the next theme, names it and shares it', async ($, on) => {
-  const written: unknown[] = []
-  on('store.set', { key: 'shared-1' }, (_, e, next) => {
-    written.push(e.value)
-    return next(e)
-  })
+test('/sv theme switches to the next theme and names it', async ($, on) => {
   simulate(on, {})
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   expect(await $.command.run({ command: 'streetvoice', args: 'theme' } as never)).toMatchObject({ text: '主題：黑膠唱片行' })
-  expect(written.at(-1)).toMatchObject({ theme: 'record-shop' })
   expect(await $.command.run({ command: 'streetvoice', args: 'theme' } as never)).toMatchObject({ text: '主題：合成器浪潮' })
 })
 
@@ -378,33 +410,6 @@ test('switching themes leaves the music and the page alone', async ($, on) => {
   expect(toVlc).toHaveLength(sent)
   expect(await ui.find({ key: 'song-0' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /0:05/ })).toBeDefined()
-  await ui.unmount()
-})
-
-test('state saved before themes existed opens in synthwave', async ($, on) => {
-  const beforeThemes = { leader: null, sign: 3, orders: [], player: IDLE, repeat: 'all', heart: null, accountChanges: 0 }
-  const { clock } = simulate(on, { stored: { 'shared-1': beforeThemes } })
-  const ui = await openPane($, clock)
-  expect(await ui.find({ type: 'Text', text: /主題：合成器浪潮/ })).toBeDefined()
-  expect((await ui.find({ key: 'repeat' }))?.text).toContain('全部')
-  await ui.unmount()
-})
-
-test('a theme chosen in another window shows here on the next look at the shared player', async ($, on) => {
-  // Registered before mock.store, so it wraps it and answers first.
-  let chosenElsewhere: string | undefined
-  on('store.get', { key: 'shared-1' }, async (_, e, next) => {
-    const answer = await next(e)
-    if (chosenElsewhere === undefined || answer.deny !== undefined) return answer
-    return { ...answer, value: { ...NOBODY_PLAYING, ...(answer.value as object | undefined), theme: chosenElsewhere } }
-  })
-  const { clock } = simulate(on, {})
-  const ui = await openPane($, clock)
-  expect(await ui.find({ type: 'Text', text: /主題：合成器浪潮/ })).toBeDefined()
-
-  chosenElsewhere = 'record-shop'
-  await clock.advance(400)
-  expect(await ui.find({ type: 'Text', text: /主題：黑膠唱片行/ })).toBeDefined()
   await ui.unmount()
 })
 
@@ -528,10 +533,10 @@ test('VS Code gets the theme without the art', async ($, on) => {
   await ui.unmount()
 })
 
-const RECORD_SHOP = sharedWithTheme('record-shop')
+const RECORD_SHOP = { theme: 'record-shop' } as const
 
 test('the record shop keeps every player key', async ($, on) => {
-  const { clock } = simulate(on, { cookie: 'sessionid=abc', stored: RECORD_SHOP })
+  const { clock } = simulate(on, { cookie: 'sessionid=abc', remembered: RECORD_SHOP })
   const ui = await openPane($, clock)
   for (const key of ['previous', 'toggle', 'next', 'repeat']) expect(await ui.find({ key })).toBeDefined()
   await playFirstSong(ui, clock)
@@ -540,7 +545,7 @@ test('the record shop keeps every player key', async ($, on) => {
 })
 
 test('record shop entries have a cover, a name and an arrow', async ($, on) => {
-  const { clock } = simulate(on, { cookie: 'sessionid=abc', stored: RECORD_SHOP, playlistName: '很'.repeat(60) })
+  const { clock } = simulate(on, { cookie: 'sessionid=abc', remembered: RECORD_SHOP, playlistName: '很'.repeat(60) })
   const ui = await openPane($, clock)
   const likes = await ui.find({ key: 'likes' })
   expect(likes?.text).toContain('喜歡的歌')
@@ -553,7 +558,7 @@ test('record shop entries have a cover, a name and an arrow', async ($, on) => {
 })
 
 test('the record spins only while a song plays', async ($, on) => {
-  const { clock, vlcSays } = simulate(on, { cookie: 'sessionid=abc', stored: RECORD_SHOP })
+  const { clock, vlcSays } = simulate(on, { cookie: 'sessionid=abc', remembered: RECORD_SHOP })
   const ui = await openPane($, clock)
   const still = await drawnIn(ui, 'vinyl')
   await ui.advance(500)
@@ -570,7 +575,7 @@ test('the record spins only while a song plays', async ($, on) => {
 test('the record shop says when nothing plays and when playback fails', async ($, on) => {
   const { clock } = simulate(on, {
     cookie: 'sessionid=abc',
-    stored: RECORD_SHOP,
+    remembered: RECORD_SHOP,
     unplayable: [1, 2, 3, 4],
     songIds: [1, 2, 3, 4, 5],
   })
@@ -582,7 +587,7 @@ test('the record shop says when nothing plays and when playback fails', async ($
 })
 
 test('a short pane keeps the record shop player without the record', async ($, on) => {
-  const { clock } = simulate(on, { cookie: 'sessionid=abc', stored: RECORD_SHOP })
+  const { clock } = simulate(on, { cookie: 'sessionid=abc', remembered: RECORD_SHOP })
   const ui = await openPane($, clock, { scroll: { offset: 0, bodyRows: 14 } })
   expect(await ui.find({ key: 'vinyl' })).toBeUndefined()
   expect(await ui.find({ key: 'toggle' })).toBeDefined()
