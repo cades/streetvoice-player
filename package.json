@@ -1,6 +1,6 @@
 {
   "name": "streetvoice-cli",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "在終端機聽 StreetVoice 街聲（非官方）",
   "keywords": [
     "streetvoice",
