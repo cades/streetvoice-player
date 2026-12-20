@@ -1,7 +1,7 @@
 {
   "name": "streetvoice-cli",
   "version": "3.0.0",
-  "description": "在終端機聽 StreetVoice 街聲（非官方）",
+  "description": "在終端機和 tmux 聽 StreetVoice 街聲，跟 Claude Code 的面板共用同一個播放器（非官方）",
   "keywords": [
     "streetvoice",
     "街聲",
@@ -9,6 +9,8 @@
     "player",
     "cli",
     "terminal",
+    "tui",
+    "tmux",
     "vlc"
   ],
   "homepage": "https://github.com/cades/streetvoice-player#readme",
