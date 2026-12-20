@@ -2,21 +2,21 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setImmediate as settle } from 'node:timers/promises'
 
-import { playCommand, simulate, song } from './simulate.js'
+import { playCommand, simulate, simulateOne, song } from './simulate.js'
 
 test('songs that share a title each play themselves', async () => {
-  const { app, toVlc } = simulate()
+  const { app, toVlc } = await simulateOne()
   const songs = [song(1, '晚安'), song(2, '晚安')]
   await app.music.playFrom(songs, 1)
   assert.deepEqual(toVlc, [playCommand(2)])
 })
 
 test('seeking moves from where the song is and stays inside it', async () => {
-  const { app, state, toVlc, vlcPlays, letTimersFire } = simulate()
+  const { app, state, toVlc, vlcPlays, pass } = await simulateOne()
   const seeks = () => toVlc.filter(text => text.startsWith('seek'))
   const seek = async seconds => {
     await app.music.seekBy(seconds)
-    await letTimersFire()
+    await pass(300)
   }
   await app.music.playFrom([song(1)], 0)
   await seek(15)
@@ -31,24 +31,24 @@ test('seeking moves from where the song is and stays inside it', async () => {
 })
 
 test('quick seeks reach VLC as one', async () => {
-  const { app, toVlc, vlcPlays, letTimersFire } = simulate()
+  const { app, toVlc, vlcPlays, pass } = await simulateOne()
   await app.music.playFrom([song(1)], 0)
   await vlcPlays(1, 100)
   await app.music.seekBy(15)
   await app.music.seekBy(15)
   await app.music.seekBy(-15)
   await app.music.seekBy(15)
-  await letTimersFire()
+  await pass(300)
   assert.deepEqual(toVlc.filter(text => text.startsWith('seek')), ['seek 130\n'])
 })
 
 test('a seek that VLC gets wrong is sent once more, and stale positions do not show', async () => {
-  const { app, state, toVlc, vlcPlays, letTimersFire } = simulate()
+  const { app, state, toVlc, vlcPlays, pass } = await simulateOne()
   const seeks = () => toVlc.filter(text => text.startsWith('seek')).length
   await app.music.playFrom([song(1)], 0)
   await vlcPlays(1, 1)
   await app.music.seekBy(30)
-  await letTimersFire()
+  await pass(300)
 
   await vlcPlays(1, 2)
   assert.deepEqual([seeks(), state.player.now().elapsed], [1, 31])
@@ -60,7 +60,7 @@ test('a seek that VLC gets wrong is sent once more, and stale positions do not s
 })
 
 test('changing genre goes round the list both ways, on the chart only', async () => {
-  const { app, state } = simulate()
+  const { app, state } = await simulateOne()
   const styleAfter = async step => {
     await app.changeStyle(step)
     return state.screen.now().style
@@ -75,7 +75,7 @@ test('changing genre goes round the list both ways, on the chart only', async ()
 
 test('going back to the account tab while signing in does not offer a second window', async () => {
   let closeWindow
-  const { app, state, signInWindows } = simulate({ signIn: () => new Promise(resolve => (closeWindow = resolve)) })
+  const { app, state, signInWindows } = await simulateOne({ signIn: () => new Promise(resolve => (closeWindow = resolve)) })
   const signingIn = app.signIn()
   await settle()
   await app.openTab('lyrics')
@@ -90,7 +90,7 @@ test('going back to the account tab while signing in does not offer a second win
 })
 
 test('an expired session asks to sign in again', async () => {
-  const { app, state } = simulate({ keychain: { cookie: 'sessionid=old' } })
+  const { app, state } = await simulate({ cookie: 'sessionid=old' }).openWindow()
   await app.openTab('mine')
   assert.equal(state.screen.now().page.kind, 'signed-out')
   assert.match(state.screen.now().page.text, /登入過期/)

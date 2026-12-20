@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { text } from 'node:stream/consumers'
 import { fileURLToPath } from 'node:url'
 
-import type { Host } from '../core/host.ts'
+import type { Host, PlayingHost } from '../core/host.ts'
 
 const SIGN_IN_PROGRAM = fileURLToPath(new URL('../login/cli.mjs', import.meta.url))
 const FETCH_TIMEOUT_MS = 30_000
@@ -40,7 +40,7 @@ export const closePrograms = () => {
   for (const child of children) child.kill()
 }
 
-export type Abilities = Omit<Host, 'state' | 'shared' | 'toast' | 'log' | 'showNowPlaying' | 'onPageLoaded'>
+type Abilities = Pick<Host & PlayingHost, 'fetch' | 'run' | 'open' | 'openSignInWindow' | 'every'>
 
 export const nodeAbilities: Abilities = {
   fetch: async (url, request) => {

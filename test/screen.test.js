@@ -4,7 +4,8 @@ import { test } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
 
-import { createCell, createState } from '../cli/state.ts'
+import { createState } from '../cli/state.ts'
+import { createCell } from '../core/cell.ts'
 import { widthOf } from '../core/fit.ts'
 
 process.env.NODE_ENV = 'production'
@@ -23,9 +24,9 @@ const playlistsPage = {
   groups: [{ title: '收藏的歌單', playlists: [{ id: 7, title: '睡前聽', owner: '小明', songCount: 3 }] }],
 }
 
-const COMMANDS = ['openTabAt', 'skip', 'togglePause', 'seek', 'toggleLike', 'changeRepeat', 'changeStyle', 'changeTheme', 'search', 'goBack', 'leave', 'quit']
+const COMMANDS = ['openTabAt', 'skip', 'togglePause', 'seek', 'toggleLike', 'changeRepeat', 'changeStyle', 'changeTheme', 'search', 'goBack', 'quit']
 
-const open = async (t, { tab = 'chart', page = songsPage, theme = 'synthwave', status = 'idle', draft = null, isVisible = true, columns = 56, rows = 40, isSidePane = false, onRender } = {}) => {
+const open = async (t, { tab = 'chart', page = songsPage, theme = 'synthwave', status = 'idle', draft = null, isVisible = true, columns = 56, rows = 40, onRender } = {}) => {
   const frames = []
   const stdout = Object.assign(new EventEmitter(), { columns, rows, isTTY: true, write: text => frames.push(text) })
   const stdin = Object.assign(new EventEmitter(), {
@@ -44,14 +45,15 @@ const open = async (t, { tab = 'chart', page = songsPage, theme = 'synthwave', s
   commands.attempt = task => void task()
 
   let screen
-  const draw = () => createElement(PlayerScreen, { app, cells: { ...cells }, commands, isSidePane })
+  const draw = () => createElement(PlayerScreen, { app, cells: { ...cells }, commands })
   const redraw = () => screen?.rerender(draw())
   const cells = {
-    ...createState(redraw, theme),
+    ...createState(redraw),
     notice: createCell('', redraw),
     draft: createCell(draft, redraw),
     isVisible: createCell(isVisible, redraw),
   }
+  await cells.theme.update(() => theme)
   await cells.screen.update(now => ({ ...now, tab, page }))
   if (status !== 'idle') await cells.player.update(now => ({ ...now, queue: songs, index: 0, status, elapsed: 42, length: 200 }))
   screen = render(draw(), { stdout, stdin, debug: true, exitOnCtrlC: false, patchConsole: false, onRender })
@@ -99,7 +101,7 @@ test('keys do what the README says', async t => {
   await press('\x1b[D', '\x1b[C', '\t', '\x1b[Z', BACKSPACE, '\x03')
   assert.deepEqual(calls, [
     ['openTabAt', 0], ['openTabAt', 4], ['skip', -1], ['togglePause'], ['skip', 1], ['togglePause'], ['toggleLike'],
-    ['changeRepeat'], ['changeTheme'], ['search', ''], ['goBack'], ['leave'],
+    ['changeRepeat'], ['changeTheme'], ['search', ''], ['goBack'], ['quit'],
     ['seek', -1], ['seek', 1], ['changeStyle', 1], ['changeStyle', -1], ['goBack'], ['quit'],
   ])
 })
@@ -158,9 +160,4 @@ test('the art moves while a song plays, and rests when paused or out of sight', 
   assert.ok((await framesDrawnIn(await open(t, { status: 'playing', onRender: repaint }), 400)) >= 3)
   assert.equal(await framesDrawnIn(await open(t, { status: 'paused', onRender: repaint }), 400), 0)
   assert.equal(await framesDrawnIn(await open(t, { status: 'playing', isVisible: false, onRender: repaint }), 400), 0)
-})
-
-test('q says what it does: hide a side pane, leave a terminal', async t => {
-  assert.ok((await open(t, { isSidePane: true })).lines().at(-1).includes('q 收起'))
-  assert.ok((await open(t)).lines().at(-1).includes('q 離開'))
 })

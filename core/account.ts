@@ -2,7 +2,7 @@ import type { Host } from './host.ts'
 
 const KEYCHAIN_ITEM = ['-s', 'streetvoice-mod', '-a', 'session']
 
-export const createAccount = ({ run, openSignInWindow }: Pick<Host, 'run' | 'openSignInWindow'>) => {
+export const createAccount = ({ run }: Pick<Host, 'run'>) => {
   let saved: Promise<string | null> | null = null
 
   const readKeychain = async () => {
@@ -14,12 +14,6 @@ export const createAccount = ({ run, openSignInWindow }: Pick<Host, 'run' | 'ope
     cookie: () => (saved ??= readKeychain()),
 
     forget: () => {
-      saved = null
-    },
-
-    signIn: async () => {
-      const { exitCode, stderr } = await openSignInWindow()
-      if (exitCode !== 0) throw new Error(stderr.trim() || '登入沒有完成')
       saved = null
     },
 

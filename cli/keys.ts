@@ -16,7 +16,6 @@ export type Commands = {
   search: (keyword: string) => void
   goBack: () => void
   attempt: (task: () => Promise<unknown>) => void
-  leave: () => void
   quit: () => void
 }
 
@@ -73,7 +72,7 @@ export const useKeys = (commands: Commands, { draft, isSearching, rowsPerPage, m
     else if (character === 't') commands.changeTheme()
     else if (character === '/') commands.search('')
     else if (character === 'b') commands.goBack()
-    else if (character === 'q') commands.leave()
+    else if (character === 'q') commands.quit()
   }
 
   useInput((input, key) => {

@@ -2,18 +2,17 @@ import { render } from 'ink'
 import { useSyncExternalStore } from 'react'
 
 import { createApp } from '../core/app.ts'
+import { createCell } from '../core/cell.ts'
 import { SEEK_SECONDS, TABS } from '../core/labels.ts'
-import { messageOf } from '../core/player.ts'
-import { NOBODY_PLAYING } from '../core/shared-player.ts'
-import { nextTheme } from '../core/themes/choice.ts'
+import { isRunning, messageOf } from '../core/player.ts'
+import { openLine, TMUX_SOCKET } from '../server/connect.ts'
 import { repaint } from './animated.tsx'
 import type { Commands } from './keys.ts'
-import type { Abilities } from './node-host.ts'
+import { closePrograms, nodeAbilities } from './node-host.ts'
 import { PlayerScreen } from './screen.tsx'
-import { readTheme, saveTheme } from './settings.ts'
-import { createCell, createState } from './state.ts'
+import { createState } from './state.ts'
 import type { Cells } from './state.ts'
-import { tmux } from './tmux.ts'
+import { isPaneVisible } from './tmux.ts'
 
 const NOTICE_MS = 4000
 const LOOK_FOR_PANE_EVERY_MS = 2000
@@ -35,10 +34,9 @@ const createChanges = () => {
   }
 }
 
-export const startUi = (abilities: Abilities, keyword: string) => {
+export const startUi = async (keyword: string) => {
   const changes = createChanges()
-  const theme = readTheme()
-  const state = createState(changes.tell, theme)
+  const state = createState(changes.tell)
   const cells: Cells = {
     ...state,
     notice: createCell('', changes.tell),
@@ -56,12 +54,13 @@ export const startUi = (abilities: Abilities, keyword: string) => {
   const attempt = (task: () => Promise<unknown>) => void task().catch(error => toast(messageOf(error)))
 
   const app = createApp({
-    ...abilities,
+    ...nodeAbilities,
     state,
-    shared: createCell({ ...NOBODY_PLAYING, theme }, () => {}),
+    tmux: TMUX_SOCKET,
+    openLine,
     toast,
     log: () => {},
-    showNowPlaying: text => void tmux?.announceSong(text).catch(() => {}),
+    showNowPlaying: () => {},
     onPageLoaded: ({ tab, page }) => {
       if (tab === 'search' && page.kind === 'message') void cells.draft.update(() => '')
     },
@@ -69,22 +68,19 @@ export const startUi = (abilities: Abilities, keyword: string) => {
 
   const quit = () => {
     screen.unmount()
+    if (isRunning(cells.player.now())) console.log('音樂還在放。要停的話，執行 streetvoice-cli stop')
     process.exit(0)
   }
 
   const lookForPane = async () => {
-    if (tmux === null) return
-    const isVisible = await tmux.isVisible()
+    if (isPaneVisible === null) return
+    const isVisible = await isPaneVisible()
     if (isVisible !== cells.isVisible.now()) await cells.isVisible.update(() => isVisible)
   }
 
   const commands: Commands = {
     attempt,
     quit,
-    leave: () => {
-      if (tmux === null || tmux.hide === null) quit()
-      else attempt(tmux.hide)
-    },
     openTabAt: index => {
       const tab = TABS[index]
       if (tab !== undefined) attempt(() => app.openTab(tab.id))
@@ -95,20 +91,17 @@ export const startUi = (abilities: Abilities, keyword: string) => {
     toggleLike: () => attempt(app.toggleLike),
     changeRepeat: () => attempt(app.changeRepeat),
     changeStyle: step => attempt(() => app.changeStyle(step)),
-    changeTheme: () =>
-      attempt(async () => {
-        await app.changeTheme(nextTheme)
-        saveTheme(cells.theme.now())
-      }),
+    changeTheme: () => attempt(app.changeTheme),
     search: wanted => attempt(() => app.search(wanted)),
     goBack: () => attempt(app.goBack),
   }
 
   const Player = () => {
     useSyncExternalStore(changes.subscribe, changes.count)
-    return <PlayerScreen app={app} cells={cells} commands={commands} isSidePane={tmux !== null && tmux.hide !== null} />
+    return <PlayerScreen app={app} cells={cells} commands={commands} />
   }
 
+  await app.join()
   const screen = render(<Player />, { alternateScreen: true, incrementalRendering: true, exitOnCtrlC: false, onRender: repaint })
 
   // Sizes that change faster than Ink draws leave its lines on the wrong rows, and it never corrects them.
@@ -122,8 +115,8 @@ export const startUi = (abilities: Abilities, keyword: string) => {
   })
 
   process.once('SIGHUP', quit)
-  process.once('exit', () => tmux?.forgetSong())
-  if (tmux !== null) {
+  process.once('exit', closePrograms)
+  if (isPaneVisible !== null) {
     const look = () => void lookForPane().catch(() => {})
     process.stdout.on('resize', look)
     setInterval(() => cells.player.now().status === 'playing' && look(), LOOK_FOR_PANE_EVERY_MS)
