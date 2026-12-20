@@ -53,17 +53,22 @@ const isPlaylist = (item: ReturnType<typeof unwrap>): item is RawPlaylist => ite
 
 const isPlayable = (song: RawSong) => song.enable !== false && song.public !== false && song.is_blocked !== true
 
+/** Anybody can upload a song, and its name gets printed in a terminal, which obeys control characters. */
+const printable = (name: string) => name.replace(/\p{Cc}/gu, ' ')
+
+const nickname = (user?: RawUser) => printable(user?.profile?.nickname ?? '')
+
 const toSong = (song: RawSong): Song => ({
   id: song.id,
-  title: song.name,
-  artist: song.user?.profile?.nickname ?? '',
+  title: printable(song.name),
+  artist: nickname(song.user),
   seconds: song.length,
 })
 
 const toPlaylist = (playlist: RawPlaylist): Playlist => ({
   id: playlist.id,
-  title: playlist.name,
-  owner: playlist.user?.profile?.nickname ?? '',
+  title: printable(playlist.name),
+  owner: nickname(playlist.user),
   songCount: playlist.public_songs_count ?? 0,
 })
 
