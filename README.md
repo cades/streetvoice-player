@@ -3,8 +3,8 @@
 </h1>
 
 <p align="center">
-  <b>在終端機、tmux 或 Claude Code 裡聽 <a href="https://streetvoice.com">StreetVoice 街聲</a></b><br>
-  非官方的播放器
+  <b>在終端機、tmux 和 Claude Code 裡聽 <a href="https://streetvoice.com">StreetVoice 街聲</a></b><br>
+  非官方的播放器，背景只有一個，開幾個畫面都同步
 </p>
 
 <p align="center">
@@ -37,6 +37,10 @@
 
 ## 一個播放器，很多畫面
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/cades/streetvoice-player/master/docs/architecture.svg" alt="架構圖：終端機、tmux 側邊 pane 和 Claude Code 面板都連到同一個背景播放器，由它控制 VLC 出聲" width="100%">
+</p>
+
 終端機、tmux 和 Claude Code 都只是畫面，背景是同一個播放器。想開幾個都行，歌曲、進度、循環、喜歡和主題會同步，在哪個畫面按都算數。每個畫面看的分頁和搜尋各自獨立。
 
 **關掉畫面，音樂會繼續放**，全部關掉也一樣。要停有三種方法：
@@ -61,8 +65,6 @@
 npm install -g streetvoice-cli
 streetvoice-cli
 ```
-
-更新後執行一次 `streetvoice-cli stop`，背景的播放器才會換成新版。
 
 ### tmux
 
@@ -99,18 +101,21 @@ set -g status-right '#{@streetvoice-song}'
 
 裝好後輸入 `/sv`，播放器會開在側邊面板。
 
-更新到最新版，在終端機執行：
+### 更新
 
-```sh
-claude plugin marketplace update streetvoice-player
-claude plugin update streetvoice@streetvoice-player
-```
+| 裝的是 | 怎麼更新 |
+| --- | --- |
+| 終端機 | `npm install -g streetvoice-cli` |
+| tmux | 先照上一列更新 `streetvoice-cli`，plugin 本身按 `prefix` + `U` 更新 |
+| Claude Code | 在終端機執行 `claude plugin marketplace update streetvoice-player`，再執行 `claude plugin update streetvoice@streetvoice-player` |
+
+更新完執行一次 `streetvoice-cli stop` 或 `/sv stop`。背景的播放器停掉之後，下次打開才會是新版。
 
 ## 登入
 
 在「我的」選「登入街聲」，會跳出一個全新的 Chrome 視窗，照平常的方式登入，登入好它會自己關掉。
 
-密碼不會經過這個程式。只有街聲的登入憑證會存進 macOS 鑰匙圈（項目名稱 `streetvoice-mod`），終端機和 Claude Code 共用，登入一次就好。
+密碼不會經過這個程式。只有街聲的登入憑證會存進 macOS 鑰匙圈（項目名稱 `streetvoice-mod`），每個畫面共用，登入一次就好。
 
 登入目前只支援 macOS，需要 Google Chrome。
 
@@ -152,6 +157,7 @@ claude plugin update streetvoice@streetvoice-player
 ## 限制
 
 - 用的是街聲網站自己的接口，不是公開 API，街聲改版就可能失效。
+- 只在 macOS 上測過。Linux 應該可以用，但還沒實際試過；Windows 不能用，因為背景的播放器靠 Unix socket 溝通。
 - 一個清單最多列 500 首。
 - 只能聽，不能下載。
 
@@ -175,6 +181,8 @@ npm run typecheck
 | `streetvoice.tmux`、`tmux/` | tmux plugin |
 | `hooks/`、`types/`、`.claude-plugin/` | Claude Code 面板 |
 | `login/` | 登入視窗 |
+
+畫面和背景的播放器透過 Unix socket 溝通，一行一則 JSON（`core/protocol.ts`），畫面這一端在 `core/follow.ts`。Claude Code 的 mod 不能自己開 socket，所以先執行 `server/start.ts`：沒有播放器就啟動一個，再印出轉接的指令，macOS 用 `nc -U`，其他系統用 `server/relay.ts`。
 
 `core/` 不直接用 Claude Code 或 Node.js 的功能，需要的能力由 `core/host.ts` 的 `Host` 傳入。主題也一樣，`Box`、`Text`、`Button` 由兩邊各自傳入，所以改一次主題兩邊都會變。
 

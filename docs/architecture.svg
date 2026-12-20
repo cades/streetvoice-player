@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="架構圖：終端機、tmux 側邊 pane 和 Claude Code 面板都連到同一個背景播放器，由它控制 VLC 出聲">
+<style>
+text{font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;fill:#fff}
+.name{font-size:26px;font-weight:600}
+.how{font-size:17px;fill:#a9b4d0;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.note{font-size:17px;fill:#a9b4d0}
+.line{stroke:#a9b4d0;stroke-width:2.5;fill:none}
+.pulse{stroke-dasharray:6 14;animation:p 1.4s linear infinite}
+@keyframes p{to{stroke-dashoffset:-40}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+</style>
+<defs>
+<marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a9b4d0"/></marker>
+</defs>
+<rect width="1200" height="440" rx="20" fill="#12142b"/>
+
+<g>
+<rect x="50" y="48" width="350" height="92" rx="12" fill="#1d2045" stroke="#2ec4b6" stroke-width="2"/>
+<rect x="50" y="48" width="10" height="92" rx="5" fill="#2ec4b6"/>
+<text x="84" y="88" class="name">終端機</text>
+<text x="84" y="118" class="how">streetvoice-cli</text>
+</g>
+<g>
+<rect x="50" y="174" width="350" height="92" rx="12" fill="#1d2045" stroke="#1bb91f" stroke-width="2"/>
+<rect x="50" y="174" width="10" height="92" rx="5" fill="#1bb91f"/>
+<text x="84" y="214" class="name">tmux 側邊 pane</text>
+<text x="84" y="244" class="how">prefix + S</text>
+</g>
+<g>
+<rect x="50" y="300" width="350" height="92" rx="12" fill="#1d2045" stroke="#ff7a45" stroke-width="2"/>
+<rect x="50" y="300" width="10" height="92" rx="5" fill="#ff7a45"/>
+<text x="84" y="340" class="name">Claude Code 面板</text>
+<text x="84" y="370" class="how">/sv</text>
+</g>
+
+<path d="M408 94C470 94 470 170 532 170" class="line pulse" marker-start="url(#tip)" marker-end="url(#tip)"/>
+<path d="M408 220H532" class="line pulse" marker-start="url(#tip)" marker-end="url(#tip)"/>
+<path d="M408 346C470 346 470 270 532 270" class="line pulse" marker-start="url(#tip)" marker-end="url(#tip)"/>
+
+<rect x="540" y="110" width="330" height="220" rx="16" fill="#2b1f55" stroke="#de4f83" stroke-width="3"/>
+<text x="705" y="172" class="name" text-anchor="middle" style="font-size:32px">背景播放器</text>
+<text x="705" y="216" class="note" text-anchor="middle">歌曲、進度、循環、主題</text>
+<text x="705" y="244" class="note" text-anchor="middle">在每個畫面都一樣</text>
+<text x="705" y="290" class="note" text-anchor="middle" style="fill:#ffd166">關掉畫面也繼續放</text>
+
+<path d="M878 220H962" class="line" marker-end="url(#tip)"/>
+
+<rect x="970" y="160" width="180" height="120" rx="16" fill="#1d2045" stroke="#ffd166" stroke-width="2"/>
+<path d="M1060 186l-22 64h44z" fill="#ff7a45"/>
+<rect x="1030" y="244" width="60" height="10" rx="3" fill="#ff7a45"/>
+<rect x="1040" y="214" width="40" height="7" fill="#fff"/>
+<text x="1060" y="312" class="name" text-anchor="middle" style="font-size:22px">VLC 出聲</text>
+
+<text x="225" y="420" class="note" text-anchor="middle">每個畫面各自翻頁、搜尋</text>
+</svg>
