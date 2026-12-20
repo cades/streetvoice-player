@@ -60,12 +60,12 @@
 
 - `q` 和 Ctrl+C 都是關掉這個畫面，音樂繼續。這跟現在不同：目前按了會停。
 - 如果關掉時還在放歌，離開後在終端機印一行，說明音樂還在放，以及怎麼停。
-- 新指令：`streetvoice-cli stop`、`pause`、`next`、`prev`，不打開畫面。`stop` 會停掉音樂並結束 server。這幾個字因此不能再當作啟動時的搜尋字，跟 `/sv` 的子指令一致。
+- 新指令：`streetvoice-cli stop`、`pause`、`next`、`prev`，不打開畫面。`stop` 會停掉音樂；沒有畫面開著時 server 也馬上結束，有的話畫面照常能用。`pause`、`next`、`prev` 在 server 已經結束時會重新啟動它，從上次的地方繼續。這幾個字因此不能再當作啟動時的搜尋字，跟 `/sv` 的子指令一致。
 - 不加停止鍵。按暫停再關掉畫面，一分鐘後 server 就會自己結束，效果相同。
 
 ### tmux plugin
 
-- `prefix + S` 變成單純打開或關掉 pane。背景的 `streetvoice` session、搬移 pane、保住最後一個 pane 的處理都可以刪掉。
+- `prefix + S` 變成打開或關掉 pane，在別的視窗按會搬過去。背景的 `streetvoice` session 可以刪掉。播放器是整個 session 唯一的 pane 時，關掉前仍然要先留一個 shell，否則 tmux 會跟著關掉。
 - `prefix + P` 和 `prefix + N` 改成執行 `streetvoice-cli pause` 和 `next`，沒有 pane 也能用。
 - `#{@streetvoice-song}` 要在 pane 關掉後仍然更新，所以改由 server 設定。畫面打招呼時附上自己的 tmux socket 路徑，server 換歌時更新這些 tmux，結束時清掉。
 
@@ -73,7 +73,7 @@
 
 - 打開 `/sv` 時，先用 `$.process.run` 跑一支啟動程式，確保 server 在執行，再用 `$.process.open` 開 `nc -U <socket>` 當連線。沒開過 `/sv` 的 session 什麼都不啟動。
 - session 結束時只關掉連線。
-- `/sv stop` 停掉音樂並結束 server。
+- `/sv stop` 停掉音樂。
 - **會多一個需求**：現在只有登入要用 Node.js，之後放歌也要，而且要 22.18 以上。沒有時要顯示清楚的說明，不能只是沒反應。
 - `nc -U` 在 macOS 內建。Linux 的 `nc` 有些版本沒有 `-U`，這時改用一支小的 Node 程式轉接。
 
@@ -87,10 +87,9 @@
 - server 閒置 20 秒量不到 CPU，記憶體約 88 MB。每條 `nc` 連線約 1.6 MB。
 - `core/` 不用編譯、不用裝套件，Node.js 就能直接執行。
 
-還沒驗證，實作時要先看：
+2026-12-21 補驗：啟動 VLC 的程式被 `kill -9` 時，真的 VLC 在 1 秒內自己結束，不會留下控制不到的音樂。
 
-- server 被 `kill -9` 時，VLC 會不會繼續放。會的話，新的 server 啟動時要能找到並結束它。
-- 電腦睡眠再喚醒後，連線和 VLC 是否正常。
+還沒驗證：電腦睡眠再喚醒後，連線和 VLC 是否正常。
 
 ## 實作順序
 
