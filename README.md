@@ -216,6 +216,15 @@ npm start
 
 `claude plugin test` 會執行所有 `*.test.ts`，所以終端機這邊的測試要取名 `*.test.js`。
 
+### 發布
+
+`streetvoice-cli menubar` 會下載跟 CLI 同版本的 GitHub Release，所以要先有 Release 再 `npm publish`：
+
+1. 改版本號：`npm version <版本> --no-git-tag-version`，走 PR merge 進 `master`。
+2. 在 merge 後的 commit 推 tag：`git tag v<版本> && git push origin v<版本>`。GitHub Actions 會編譯選單列 app，建立 Release 並附上 `StreetVoice.app.zip`。tag 跟 `package.json` 的版本不一樣時 job 會失敗。
+3. 等 Release 出現 `StreetVoice.app.zip`（`gh release view v<版本>`）。
+4. `npm publish`。
+
 ## 授權
 
 MIT
