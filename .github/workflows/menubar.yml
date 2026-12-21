@@ -43,6 +43,12 @@ jobs:
       - name: Package
         run: menubar/package.sh "${{ steps.version.outputs.version }}"
 
+      - name: Check the icon
+        run: |
+          for file in Assets.car AppIcon.icns; do
+            test -f "menubar/build/StreetVoice.app/Contents/Resources/$file" || { echo "::error::$file is missing from the app"; exit 1; }
+          done
+
       - name: Release
         if: github.ref_type == 'tag'
         env:

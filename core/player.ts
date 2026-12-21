@@ -7,6 +7,7 @@ import {
   QUIT,
   REPORT_REQUEST,
   seekCommand,
+  STOP,
   TOGGLE_PAUSE,
   VLC_ARGUMENTS,
   VLC_COMMANDS,
@@ -251,6 +252,11 @@ export const createPlayer = (
       } else if (status === 'playing' || status === 'paused') {
         await change({ status: status === 'playing' ? 'paused' : 'playing' })
         await tellVlc(TOGGLE_PAUSE)
+      } else if (status === 'loading') {
+        latestRequest += 1
+        currentUrl = null
+        await change({ status: 'paused' })
+        if (vlc !== null) await tellVlc(STOP)
       } else if (status === 'ended' || status === 'failed') {
         await play(queue, index)
       }

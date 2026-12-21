@@ -36,6 +36,9 @@ const serve = async (t, handler) => {
 
 const DONE = '選單列 app 裝好了，播放器在跑時選單列會出現圖示'
 
+/** Running the tests must not quit the menu bar app the developer is using. */
+const quit = async () => {}
+
 test('the release address follows the version', () => {
   assert.equal(releaseUrl('3.1.0'), 'https://github.com/cades/streetvoice-player/releases/download/v3.1.0/StreetVoice.app.zip')
   assert.equal(ownVersion(), JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version)
@@ -48,13 +51,13 @@ test('only macOS has it', async () => {
 test('a version without the app says so', { skip: !isMac }, async t => {
   const url = await serve(t, (_, response) => response.writeHead(404).end())
   const applications = scratch(t, '/tmp/sv-apps-')
-  await assert.rejects(installMenuBar({ version: '9.9.9', url, applications, open: false }), { message: '這個版本（v9.9.9）還沒有選單列 app' })
+  await assert.rejects(installMenuBar({ version: '9.9.9', url, applications, open: false, quit }), { message: '這個版本（v9.9.9）還沒有選單列 app' })
 })
 
 test('other download failures show the status', { skip: !isMac }, async t => {
   const url = await serve(t, (_, response) => response.writeHead(500).end())
   const applications = scratch(t, '/tmp/sv-apps-')
-  await assert.rejects(installMenuBar({ url, applications, open: false }), { message: '下載失敗：HTTP 500' })
+  await assert.rejects(installMenuBar({ url, applications, open: false, quit }), { message: '下載失敗：HTTP 500' })
 })
 
 test('replacesAnOlderApp', { skip: !isMac }, async t => {
@@ -63,7 +66,7 @@ test('replacesAnOlderApp', { skip: !isMac }, async t => {
   const url = await serve(t, (_, response) => response.writeHead(200).end(zip))
   mkdirSync(join(applications, 'StreetVoice.app', 'Contents'), { recursive: true })
   writeFileSync(join(applications, 'StreetVoice.app', 'Contents', 'leftover'), 'old')
-  assert.equal(await installMenuBar({ url, applications, open: false }), DONE)
+  assert.equal(await installMenuBar({ url, applications, open: false, quit }), DONE)
   assert.equal(readFileSync(join(applications, 'StreetVoice.app', 'Contents', 'marker'), 'utf8'), 'new')
   assert.equal(existsSync(join(applications, 'StreetVoice.app', 'Contents', 'leftover')), false)
 })
@@ -72,6 +75,15 @@ test('installs into a folder that does not exist yet', { skip: !isMac }, async t
   const applications = join(scratch(t, '/tmp/sv-apps-'), 'Applications')
   const zip = fakeZip(t, 'fresh')
   const url = await serve(t, (_, response) => response.writeHead(200).end(zip))
-  assert.equal(await installMenuBar({ url, applications, open: false }), DONE)
+  assert.equal(await installMenuBar({ url, applications, open: false, quit }), DONE)
   assert.equal(readFileSync(join(applications, 'StreetVoice.app', 'Contents', 'marker'), 'utf8'), 'fresh')
+})
+
+test('quits the running app before replacing it', { skip: !isMac }, async t => {
+  const applications = scratch(t, '/tmp/sv-apps-')
+  const zip = fakeZip(t, 'new')
+  const url = await serve(t, (_, response) => response.writeHead(200).end(zip))
+  let quits = 0
+  await installMenuBar({ url, applications, open: false, quit: async () => { quits += 1 } })
+  assert.equal(quits, 1)
 })

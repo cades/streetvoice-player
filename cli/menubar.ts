@@ -43,7 +43,8 @@ export const installMenuBar = async ({
   url = releaseUrl(version),
   applications = join(homedir(), 'Applications'),
   open = true,
-}: { version?: string; platform?: NodeJS.Platform; url?: string; applications?: string; open?: boolean } = {}) => {
+  quit = quitRunningApp,
+}: { version?: string; platform?: NodeJS.Platform; url?: string; applications?: string; open?: boolean; quit?: () => Promise<unknown> } = {}) => {
   if (platform !== 'darwin') throw new Error('選單列 app 只有 macOS 版')
   const zip = await download(url, version)
   const staging = await mkdtemp(join(tmpdir(), 'streetvoice-menubar-'))
@@ -51,7 +52,7 @@ export const installMenuBar = async ({
     const zipFile = join(staging, `${APP}.zip`)
     await writeFile(zipFile, zip)
     await run('ditto', ['-x', '-k', zipFile, staging])
-    await quitRunningApp()
+    await quit()
     const target = join(applications, APP)
     await mkdir(applications, { recursive: true })
     await rm(target, { recursive: true, force: true })

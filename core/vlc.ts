@@ -6,6 +6,7 @@ export const playCommand = (url: string, startAt: number) =>
   `clear\nadd ${url}${startAt > 0 ? ` :start-time=${startAt}` : ''}\n`
 export const seekCommand = (seconds: number) => `seek ${seconds}\n`
 export const TOGGLE_PAUSE = 'pause\n'
+export const STOP = 'stop\n'
 export const QUIT = 'quit\n'
 
 export type VlcReport = { state: string; url: string | null; length: number; elapsed: number }

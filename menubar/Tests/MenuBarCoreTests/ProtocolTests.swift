@@ -51,3 +51,9 @@ func shared(from line: String) throws -> Shared {
   let match = try #require(source.firstMatch(of: /export const PROTOCOL = (\d+)/))
   #expect(Int(match.1) == protocolVersion)
 }
+
+@Test func seekWish() throws {
+  let line = try JSONSerialization.jsonObject(with: wishLine(id: 4, wish: .seek(-12.5))) as! [String: Any]
+  let wish = line["wish"] as! [String: Any]
+  #expect(wish["kind"] as? String == "seek" && wish["seconds"] as? Double == -12.5)
+}
