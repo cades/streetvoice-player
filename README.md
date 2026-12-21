@@ -48,6 +48,7 @@
 - 按 `k` 暫停。
 - 在終端機執行 `streetvoice-cli stop`。
 - 在 Claude Code 輸入 `/sv stop`。
+- 在 macOS 選單列的音符選「停止音樂」（要先裝[選單列 app](#選單列-appmacos)）。
 
 沒有畫面也沒在放歌時，背景的播放器一分鐘後會自己結束。下次打開會停在上次聽到的地方。
 
@@ -55,7 +56,7 @@
 
 都要先裝 [VLC](https://www.videolan.org/)，macOS 可以用 `brew install --cask vlc`。
 
-下面三種可以只裝一種，也可以都裝。
+下面三種可以只裝一種，也可以都裝。macOS 另外可以加裝選單列 app。
 
 ### 終端機
 
@@ -101,12 +102,27 @@ set -g status-right '#{@streetvoice-song}'
 
 裝好後輸入 `/sv`，播放器會開在側邊面板。
 
+### 選單列 app（macOS）
+
+背景的播放器在跑時，選單列會出現一個音符，點開可以看正在播的歌、暫停、換歌和停止音樂。播放器沒在跑時圖示會消失。需要 macOS 13 以上。
+
+```sh
+streetvoice-cli menubar
+```
+
+這個指令會從 GitHub Release 下載跟 `streetvoice-cli` 同版本的 app，裝到 `~/Applications/StreetVoice.app` 並打開它。第一次打開會加進登入項目，不想要的話從選單取消「登入時自動執行」。
+
+只裝了 Claude Code mod 的話，可以請 Claude 在終端機跑 `npx streetvoice-cli menubar`。
+
+也可以從 [Releases](https://github.com/cades/streetvoice-player/releases) 用瀏覽器下載 `StreetVoice.app.zip`，但這個 app 沒經過 Apple 公證，第一次打開會被擋，要到「系統設定 › 隱私權與安全性」按「強制打開」。用上面的指令裝就不會被擋。
+
 ### 更新
 
 | 裝的是 | 怎麼更新 |
 | --- | --- |
 | 終端機 | `npm install -g streetvoice-cli` |
 | tmux | 先照上一列更新 `streetvoice-cli`，plugin 本身按 `prefix` + `U` 更新 |
+| 選單列 app | 更新 `streetvoice-cli` 後再執行一次 `streetvoice-cli menubar` |
 | Claude Code | 在終端機執行 `claude plugin marketplace update streetvoice-player`，再執行 `claude plugin update streetvoice@streetvoice-player` |
 
 更新完執行一次 `streetvoice-cli stop` 或 `/sv stop`。背景的播放器停掉之後，下次打開才會是新版。
@@ -151,6 +167,7 @@ set -g status-right '#{@streetvoice-song}'
 | `streetvoice-cli pause` | `/sv pause` | 暫停，或從剛才的地方繼續 |
 | `streetvoice-cli next`、`prev` | `/sv next`、`/sv prev` | 下一首、上一首 |
 | `streetvoice-cli stop` | `/sv stop` | 停掉音樂 |
+| `streetvoice-cli menubar` | | 裝上或更新 macOS 選單列 app |
 | | `/sv like`、`/sv repeat` | 喜歡或取消喜歡、切換循環 |
 | | `/sv theme` | 換到下一個主題 |
 
