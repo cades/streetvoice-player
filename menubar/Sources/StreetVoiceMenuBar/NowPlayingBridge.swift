@@ -36,7 +36,7 @@ final class NowPlayingBridge {
 
   func update(shared: Shared?, isTooOld: Bool) {
     self.shared = shared
-    if let shared { clock.heard(shared, at: Date()) }
+    clock.heard(shared, at: Date())
     let center = MPNowPlayingInfoCenter.default()
     switch nowPlaying(for: shared, isTooOld: isTooOld, wasClaimed: isClaimed) {
     case .released:

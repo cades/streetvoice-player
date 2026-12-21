@@ -46,20 +46,17 @@ public func wish(for command: RemoteCommand, shared: Shared?, isClaimed: Bool, p
   switch command {
   case .togglePlayPause: return .togglePause
   case .play: return [.paused, .ended, .failed].contains(shared.status) ? .togglePause : nil
-  case .pause: return shared.status == .playing ? .togglePause : nil
+  case .pause: return [.playing, .loading].contains(shared.status) ? .togglePause : nil
   case .next: return .skip(1)
   case .previous: return .skip(-1)
   case .changePosition(let seconds): return [.playing, .paused].contains(shared.status) ? .seek(seconds - position) : nil
   }
 }
 
-/// The player reports where it is once a second and adds up seeks that arrive within 300 ms,
-/// so the app works out the position itself instead of trusting the last report.
+/// The player seeks from the position it last reported and adds up seeks that arrive within 300 ms,
+/// so a drag is measured from that report, or from the previous drag until the player catches up.
 public struct PlaybackClock {
   private var elapsed: Double = 0
-  private var length: Double = 0
-  private var status: Status = .idle
-  private var heardAt = Date.distantPast
   private var target: (seconds: Double, at: Date)?
 
   private static let targetLasts: TimeInterval = 2
@@ -67,13 +64,13 @@ public struct PlaybackClock {
 
   public init() {}
 
-  public mutating func heard(_ shared: Shared, at time: Date) {
+  public mutating func heard(_ shared: Shared?, at time: Date) {
+    guard let shared else {
+      self = PlaybackClock()
+      return
+    }
     if let target, abs(shared.elapsed - target.seconds) <= Self.landedWithin { self.target = nil }
-    length = shared.length
-    guard shared.elapsed != elapsed || shared.status != status else { return }
     elapsed = shared.elapsed
-    status = shared.status
-    heardAt = time
   }
 
   public mutating func sought(to seconds: Double, at time: Date) {
@@ -82,7 +79,6 @@ public struct PlaybackClock {
 
   public func position(at time: Date) -> Double {
     if let target, time.timeIntervalSince(target.at) < Self.targetLasts { return target.seconds }
-    guard status == .playing else { return elapsed }
-    return min(elapsed + time.timeIntervalSince(heardAt), length)
+    return elapsed
   }
 }

@@ -13,7 +13,7 @@ import Testing
   #expect(w(.play, .loading) == nil)
   #expect(w(.pause, .playing) == .togglePause)
   #expect(w(.pause, .paused) == nil)
-  #expect(w(.pause, .loading) == nil)
+  #expect(w(.pause, .loading) == .togglePause)
   #expect(w(.next, .paused) == .skip(1))
   #expect(w(.previous, .playing) == .skip(-1))
   #expect(w(.changePosition(100), .playing) == .seek(35))
@@ -29,31 +29,13 @@ import Testing
 
 let t0 = Date(timeIntervalSinceReferenceDate: 0)
 
-@Test func extrapolatesWhilePlaying() {
+/// The player seeks from the position it last reported, so a drag is measured from there too.
+@Test func aDragIsMeasuredFromTheLastReport() {
   var clock = PlaybackClock()
   clock.heard(make(.playing), at: t0)
-  #expect(abs(clock.position(at: t0 + 0.8) - 65.8) < 0.001)
-}
-
-@Test func staysPutWhenNotPlaying() {
-  var clock = PlaybackClock()
-  clock.heard(make(.paused), at: t0)
-  #expect(clock.position(at: t0 + 5) == 65)
-}
-
-@Test func neverPassesTheEnd() {
-  var nearEnd = make(.playing)
-  nearEnd.elapsed = 199.5
-  var clock = PlaybackClock()
-  clock.heard(nearEnd, at: t0)
-  #expect(clock.position(at: t0 + 3) == 200)
-}
-
-@Test func otherNewsDoesNotRestartTheClock() {
-  var clock = PlaybackClock()
-  clock.heard(make(.playing), at: t0)
-  clock.heard(make(.playing, heart: Heart(songId: 1, isLiked: true)), at: t0 + 0.5)
-  #expect(abs(clock.position(at: t0 + 0.8) - 65.8) < 0.001)
+  let position = clock.position(at: t0 + 0.9)
+  #expect(position == 65)
+  #expect(wish(for: .changePosition(100), shared: make(.playing), isClaimed: true, position: position) == .seek(35))
 }
 
 @Test func aSecondDragStartsFromTheFirstTarget() {
@@ -72,12 +54,23 @@ let t0 = Date(timeIntervalSinceReferenceDate: 0)
   var landed = make(.playing)
   landed.elapsed = 100
   clock.heard(landed, at: t0 + 0.5)
-  #expect(abs(clock.position(at: t0 + 1) - 100.5) < 0.001)
+  #expect(clock.position(at: t0 + 1) == 100)
 }
 
 @Test func theTargetExpires() {
   var clock = PlaybackClock()
   clock.heard(make(.playing), at: t0)
   clock.sought(to: 100, at: t0)
-  #expect(abs(clock.position(at: t0 + 2.5) - 67.5) < 0.001)
+  #expect(clock.position(at: t0 + 2.5) == 65)
+}
+
+@Test func forgetsTheTargetWhenThePlayerGoes() {
+  var clock = PlaybackClock()
+  clock.heard(make(.playing), at: t0)
+  clock.sought(to: 100, at: t0)
+  clock.heard(nil, at: t0 + 0.5)
+  var restarted = make(.paused)
+  restarted.elapsed = 30
+  clock.heard(restarted, at: t0 + 0.6)
+  #expect(clock.position(at: t0 + 0.7) == 30)
 }
