@@ -157,6 +157,22 @@ test('a press while a song is loading pauses it, and the next press loads it aga
   assert.equal(toVlc.at(-1), playCommand(2))
 })
 
+test('a press while the next song is on its way stops the one before it', async () => {
+  const { windows: [a], toVlc, vlcPlays, holdStreams } = await openWindows(1)
+  await a.app.music.playFrom(SONGS, 0)
+  await vlcPlays(1, 30)
+  const release = holdStreams()
+  const skipping = a.app.music.skip(1)
+  await settle()
+  assert.deepEqual(playerOf(a), { title: '歌2', status: 'loading', elapsed: 0 })
+  await a.app.music.togglePause()
+  assert.deepEqual(playerOf(a), { title: '歌2', status: 'paused', elapsed: 0 })
+  assert.equal(toVlc.at(-1), 'stop\n')
+  await release()
+  await skipping
+  assert.equal(toVlc.at(-1), 'stop\n')
+})
+
 test('stopping ends the music, and an open window can go on from there', async () => {
   const { windows: [a, b], vlcPlays, toVlc, isServing, pass } = await openWindows(2)
   await a.app.music.playFrom(SONGS, 0)

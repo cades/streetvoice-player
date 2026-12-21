@@ -254,10 +254,9 @@ export const createPlayer = (
         await tellVlc(TOGGLE_PAUSE)
       } else if (status === 'loading') {
         latestRequest += 1
-        const isVlcLoading = currentUrl !== null
         currentUrl = null
         await change({ status: 'paused' })
-        if (isVlcLoading) await tellVlc(STOP)
+        if (vlc !== null) await tellVlc(STOP)
       } else if (status === 'ended' || status === 'failed') {
         await play(queue, index)
       }

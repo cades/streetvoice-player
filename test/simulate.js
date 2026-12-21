@@ -72,6 +72,7 @@ export const simulate = ({ remembered = FIRST_TIME, cookie = null, liked = [], c
   let server = null
   let servers = 0
   let nowPlaying
+  let streams = Promise.resolve()
 
   const common = {
     every: clock.every,
@@ -83,7 +84,10 @@ export const simulate = ({ remembered = FIRST_TIME, cookie = null, liked = [], c
     fetch: async (url, { method, body }) => {
       requested.push(`${method} ${url.replace('https://streetvoice.com', '')}`)
       const songId = /song\/(\d+)\/hls/.exec(url)?.[1]
-      if (songId !== undefined) return reply(200, { file: `https://akhls.streetvoice.com/${songId}.m3u8` })
+      if (songId !== undefined) {
+        await streams
+        return reply(200, { file: `https://akhls.streetvoice.com/${songId}.m3u8` })
+      }
       if (url.endsWith('/accounts/login/')) return { status: 200, ok: true, text: '<input name="csrfmiddlewaretoken" value="tok">' }
       if (url.includes('/like_status/')) return reply(200, JSON.parse(body).ids.map(id => ({ id, is_like: liked.includes(id) })))
       if (/song\/\d+\/likes/.test(url)) return reply(200)
@@ -194,6 +198,16 @@ export const simulate = ({ remembered = FIRST_TIME, cookie = null, liked = [], c
     servers: () => servers,
     memory: () => memory,
     nowPlaying: () => nowPlaying,
+    /** Keeps the address of the next song from arriving until the returned function is called. */
+    holdStreams: () => {
+      let release
+      streams = new Promise(resolve => (release = resolve))
+      return async () => {
+        streams = Promise.resolve()
+        release()
+        await settle()
+      }
+    },
   }
 }
 
