@@ -124,7 +124,7 @@ public enum FromServer: Equatable {
 }
 
 public enum Wish: Equatable {
-  case togglePause, skip(Int), stop, toggleLike, changeRepeat
+  case togglePause, skip(Int), stop, toggleLike, changeRepeat, seek(Double)
 
   var json: [String: Any] {
     switch self {
@@ -133,6 +133,7 @@ public enum Wish: Equatable {
     case .stop: return ["kind": "stop"]
     case .toggleLike: return ["kind": "toggle-like"]
     case .changeRepeat: return ["kind": "change-repeat"]
+    case .seek(let seconds): return ["kind": "seek", "seconds": seconds]
     }
   }
 }
