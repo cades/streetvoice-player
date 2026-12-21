@@ -146,6 +146,17 @@ test('the next server starts where the last one stopped, and waits for a press',
   assert.equal(toVlc.at(-1), playCommand(2, 70))
 })
 
+test('a press while a song is loading pauses it, and the next press loads it again', async () => {
+  const { windows: [a], toVlc } = await openWindows(1)
+  await a.app.music.playFrom(SONGS, 1)
+  assert.deepEqual(playerOf(a), { title: '歌2', status: 'loading', elapsed: 0 })
+  await a.app.music.togglePause()
+  assert.deepEqual(playerOf(a), { title: '歌2', status: 'paused', elapsed: 0 })
+  assert.equal(toVlc.at(-1), 'stop\n')
+  await a.app.music.togglePause()
+  assert.equal(toVlc.at(-1), playCommand(2))
+})
+
 test('stopping ends the music, and an open window can go on from there', async () => {
   const { windows: [a, b], vlcPlays, toVlc, isServing, pass } = await openWindows(2)
   await a.app.music.playFrom(SONGS, 0)
