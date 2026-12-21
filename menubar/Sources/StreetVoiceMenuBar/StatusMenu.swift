@@ -4,6 +4,7 @@ import ServiceManagement
 
 final class StatusMenu: NSObject, NSMenuDelegate {
   private var link: PlayerLink!
+  private var nowPlayingBridge: NowPlayingBridge!
   private var statusItem: NSStatusItem?
   private var shared: Shared?
   private var isTooOld = false
@@ -25,6 +26,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
   override init() {
     super.init()
     link = PlayerLink(socketPath: socketPath()) { [weak self] event in self?.handle(event) }
+    nowPlayingBridge = NowPlayingBridge { [weak self] wish in self?.link.send(wish) }
     buildMenu()
   }
 
@@ -79,6 +81,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
       isTooOld = false
       hideIcon()
     }
+    nowPlayingBridge.update(shared: shared, isTooOld: isTooOld)
   }
 
   private func showIcon() {
