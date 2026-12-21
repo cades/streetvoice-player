@@ -17,5 +17,7 @@ rm -rf build
 mkdir -p "$app/Contents/MacOS"
 cp "$binaries/StreetVoiceMenuBar" "$app/Contents/MacOS/"
 sed "s/__VERSION__/$version/g" Info.plist > "$app/Contents/Info.plist"
+mkdir -p "$app/Contents/Resources"
+cp Resources/Assets.car Resources/AppIcon.icns "$app/Contents/Resources/"
 codesign --force --sign - "$app"
 ditto -c -k --keepParent "$app" build/StreetVoice.app.zip

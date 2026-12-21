@@ -1,0 +1,16 @@
+{
+  "fill" : { "solid" : "srgb:0.10196,0.07843,0.06275,1.00000" },
+  "groups" : [
+    {
+      "layers" : [
+        { "image-name" : "hole.svg", "name" : "hole" },
+        { "image-name" : "ring.svg", "name" : "ring" },
+        { "image-name" : "label.svg", "name" : "label" },
+        { "image-name" : "sheen.svg", "name" : "sheen" },
+        { "image-name" : "grooves.svg", "name" : "grooves" },
+        { "image-name" : "record.svg", "name" : "record" }
+      ]
+    }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}
