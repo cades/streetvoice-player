@@ -4,6 +4,7 @@ import { nowPlayingText } from '../core/labels.ts'
 import { currentSong, isRunning, messageOf } from '../core/player.ts'
 import type { Shared, Wish } from '../core/protocol.ts'
 import { ask, NobodyPlaying } from '../server/connect.ts'
+import { installMenuBar } from './menubar.ts'
 import { nodeAbilities } from './node-host.ts'
 
 const USAGE = `在終端機聽 StreetVoice 街聲
@@ -14,6 +15,7 @@ const USAGE = `在終端機聽 StreetVoice 街聲
   streetvoice-cli next         下一首
   streetvoice-cli prev         上一首
   streetvoice-cli stop         停掉音樂
+  streetvoice-cli menubar      裝上（或更新）macOS 選單列 app
   streetvoice-cli logout       登出，刪掉鑰匙圈裡的登入憑證
 
 關掉播放器的畫面，音樂會繼續放。`
@@ -52,6 +54,7 @@ const main = async (wanted: string) => {
   const wish = WISHES.get(wanted)
   if (wish !== undefined) console.log(await carryOut(wish))
   else if (wanted === '--help' || wanted === '-h') console.log(USAGE)
+  else if (wanted === 'menubar') console.log(await installMenuBar())
   else if (wanted === 'logout') {
     await signOut()
     console.log('已登出街聲')
